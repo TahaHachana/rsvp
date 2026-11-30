@@ -74,11 +74,20 @@ pub struct Document {
 
 - Parsers return `Result<Document, ParseError>` and must not panic on malformed input.
 - Inline code (`` `foo` ``) stays a `Word` with `InlineStyle::Code`. Only fenced or indented code becomes `Block::Code`.
-- Hyphenated and very long words (over 13 characters) may be split into chunks with a trailing hyphen. This is a config option, off by default.
+- Words over 13 characters (grapheme clusters) may be split, each piece but the last ending in a hyphen. A word with hyphens splits at them; otherwise it splits into equal chunks of at most 10 characters. URLs and inline code are never split. This is a config option, off by default.
 - The document index is built once after parsing, so navigation is a binary search.
 - `units` is strictly flat: no unit contains other units. A unit index is the only position used for seeking, the index and resume state.
 - Block quotes are delimited by `Break(QuoteStart)` and `Break(QuoteEnd)` markers. They may nest; the renderer tracks the depth.
 - `Pause` is detected after stripping trailing closing quotes and brackets, so `end."` and `(see above).` both count as `Sentence`.
+
+### Tokenizing
+
+- Text splits into words on whitespace, and punctuation stays attached to its word. Contractions (`don't`), URLs and numbers (`3.14`) stay whole.
+- No-break spaces (U+00A0, U+202F) do not split, so `10 km` written with one is a single word.
+- A word joined to the next by an em dash (`this—that`) splits after the dash: `this—`, `that`. URLs are exempt.
+- A dash standing alone (`word — word`, also `–` or `-`) is not shown. It raises the previous word's pause to at least `Clause`.
+- These abbreviations do not end a sentence: `Mr.` `Mrs.` `Ms.` `Dr.` `vs.` `e.g.` `i.e.` `cf.` (case-insensitive). `etc.` still does, because it often ends one.
+- Inline code is shown exactly as written, with no pause and no splitting.
 
 ## Input parsers
 
