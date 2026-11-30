@@ -1,0 +1,1046 @@
+{
+  "version": 18,
+  "metadata": {
+    "instance_id": "c8afc124-32b8-47f2-a129-9fc723219094",
+    "saved_at": "2026-11-30T19:55:00.610199235Z",
+    "writer_version": "0.13.1",
+    "writer_commit": "31c784413e00e53dcedce69f3b1d89e34d6db22d"
+  },
+  "data": {
+    "archived_boards": [],
+    "archived_cards": [],
+    "boards": [
+      {
+        "active_sprint_id": null,
+        "card_prefix": "RSVP",
+        "created_at": "2026-11-30T19:50:41.087161028Z",
+        "description": null,
+        "id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
+        "name": "rsvp",
+        "next_sprint_number": 1,
+        "position": 0,
+        "sprint_duration_days": null,
+        "sprint_name_used_count": 0,
+        "sprint_names": [],
+        "sprint_prefix": null,
+        "task_list_view": "Flat",
+        "task_sort_field": "Default",
+        "task_sort_order": "Ascending",
+        "updated_at": "2026-11-30T19:50:41.087161028Z"
+      }
+    ],
+    "cards": [
+      {
+        "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
+        "card_number": 1,
+        "column_id": "11beafe1-86a6-47bf-a5b9-ebc89e2f83d7",
+        "completed_at": null,
+        "created_at": "2026-11-30T19:51:56.102407197Z",
+        "description": "Model, normalizer, player, reader view, WPM and pause keys. Done when a .txt file plays word by word with the pivot pinned. See spec.md › Milestones.",
+        "due_date": null,
+        "id": "33652438-9382-463c-a6e7-25d66d78cf4c",
+        "labels": [
+          "M1",
+          "milestone"
+        ],
+        "points": null,
+        "position": 0,
+        "prefix": "RSVP",
+        "priority": "High",
+        "sprint_id": null,
+        "sprint_logs": [],
+        "status": "Todo",
+        "title": "M1: Plain-text RSVP",
+        "updated_at": "2026-11-30T19:51:56.102407197Z"
+      },
+      {
+        "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
+        "card_number": 2,
+        "column_id": "4b466377-7407-4627-a464-6ff83657f01b",
+        "completed_at": null,
+        "created_at": "2026-11-30T19:52:13.331812143Z",
+        "description": "Cargo.toml (2021 edition) with the dependencies from spec › Stack, `pdf` feature on by default, src/ layout from spec › Project layout, tests/fixtures/. `cargo clippy -- -D warnings` and `cargo test` pass on the empty skeleton.",
+        "due_date": null,
+        "id": "87e9957d-e7da-4263-b506-57769930e0fc",
+        "labels": [
+          "M1"
+        ],
+        "points": null,
+        "position": 0,
+        "prefix": "RSVP",
+        "priority": "High",
+        "sprint_id": null,
+        "sprint_logs": [],
+        "status": "InProgress",
+        "title": "Scaffold crate and module layout",
+        "updated_at": "2026-11-30T19:55:00.609959695Z"
+      },
+      {
+        "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
+        "card_number": 3,
+        "column_id": "11beafe1-86a6-47bf-a5b9-ebc89e2f83d7",
+        "completed_at": null,
+        "created_at": "2026-11-30T19:52:13.343232708Z",
+        "description": "Unit, Word, Pause, BreakKind (incl. QuoteStart/QuoteEnd), Block, InlineStyle, Document, SourceMeta, ParseError. `units` is strictly flat.",
+        "due_date": null,
+        "id": "5885f72b-3e04-4b5e-a284-6fa4809d18f6",
+        "labels": [
+          "M1"
+        ],
+        "points": null,
+        "position": 2,
+        "prefix": "RSVP",
+        "priority": "High",
+        "sprint_id": null,
+        "sprint_logs": [],
+        "status": "Todo",
+        "title": "Core types in model.rs",
+        "updated_at": "2026-11-30T19:52:13.343232708Z"
+      },
+      {
+        "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
+        "card_number": 4,
+        "column_id": "11beafe1-86a6-47bf-a5b9-ebc89e2f83d7",
+        "completed_at": null,
+        "created_at": "2026-11-30T19:52:13.351675256Z",
+        "description": "normalize.rs. Grapheme-based tokenizing (Unicode, contractions, URLs, numbers like 3.14). ORP from letter count, stored as grapheme index into `text`. Pause detection after stripping closing quotes/brackets. Optional long-word splitting (off by default). Unit tests for each.",
+        "due_date": null,
+        "id": "be799fba-ba5a-405c-9bcd-3c1bd226b971",
+        "labels": [
+          "M1"
+        ],
+        "points": null,
+        "position": 3,
+        "prefix": "RSVP",
+        "priority": "High",
+        "sprint_id": null,
+        "sprint_logs": [],
+        "status": "Todo",
+        "title": "Normalizer: tokenizing, ORP, pause detection",
+        "updated_at": "2026-11-30T19:52:13.351675256Z"
+      },
+      {
+        "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
+        "card_number": 5,
+        "column_id": "11beafe1-86a6-47bf-a5b9-ebc89e2f83d7",
+        "completed_at": null,
+        "created_at": "2026-11-30T19:52:13.359568344Z",
+        "description": "parse/text.rs. Blank line = paragraph break; 2+ lines indented 4+ spaces or a tab = Block::Code. Reads `-` or piped stdin. Never panics on malformed input. insta snapshot of the fixture's Vec<Unit>.",
+        "due_date": null,
+        "id": "257b06f3-90a4-45d9-8409-208c2698a2ba",
+        "labels": [
+          "M1"
+        ],
+        "points": null,
+        "position": 4,
+        "prefix": "RSVP",
+        "priority": "High",
+        "sprint_id": null,
+        "sprint_logs": [],
+        "status": "Todo",
+        "title": "Plain-text parser and stdin input",
+        "updated_at": "2026-11-30T19:52:13.359568344Z"
+      },
+      {
+        "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
+        "card_number": 6,
+        "column_id": "11beafe1-86a6-47bf-a5b9-ebc89e2f83d7",
+        "completed_at": null,
+        "created_at": "2026-11-30T19:52:13.367131828Z",
+        "description": "duration = base × length × (1 + punctuation + break) ÷ ramp, plus Heading and ListItem durations (spec › Timing). Factors come from a config struct. Unit tests including the `sentence.` → 4.2 × base example.",
+        "due_date": null,
+        "id": "d57e7c28-fcf2-4db8-991c-9bab0f43fdf0",
+        "labels": [
+          "M1"
+        ],
+        "points": null,
+        "position": 5,
+        "prefix": "RSVP",
+        "priority": "High",
+        "sprint_id": null,
+        "sprint_logs": [],
+        "status": "Todo",
+        "title": "Timing formula and resume ramp",
+        "updated_at": "2026-11-30T19:52:13.367131828Z"
+      },
+      {
+        "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
+        "card_number": 7,
+        "column_id": "11beafe1-86a6-47bf-a5b9-ebc89e2f83d7",
+        "completed_at": null,
+        "created_at": "2026-11-30T19:52:13.375081189Z",
+        "description": "player.rs, no terminal code. Playing/Paused/Finished for M1 (InBlock and Peek arrive later). Instant deadlines, not accumulated sleeps. Fake-clock tests: feed time, assert the current unit and state.",
+        "due_date": null,
+        "id": "6b4e3a52-933f-4911-9cba-cbba0cff7810",
+        "labels": [
+          "M1"
+        ],
+        "points": null,
+        "position": 6,
+        "prefix": "RSVP",
+        "priority": "High",
+        "sprint_id": null,
+        "sprint_logs": [],
+        "status": "Todo",
+        "title": "Player state machine with injectable clock",
+        "updated_at": "2026-11-30T19:52:13.375081189Z"
+      },
+      {
+        "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
+        "card_number": 8,
+        "column_id": "11beafe1-86a6-47bf-a5b9-ebc89e2f83d7",
+        "completed_at": null,
+        "created_at": "2026-11-30T19:52:13.383068130Z",
+        "description": "ui/reader.rs. Pivot letter in the accent colour at a fixed column (~40% across), guide marks above and below, inline styles. Resize message below 40×10, and resizing never panics. TestBackend tests check the pivot column is the same for every word.",
+        "due_date": null,
+        "id": "9e9e868a-16bd-4f9b-98cd-24f6b5c20c11",
+        "labels": [
+          "M1"
+        ],
+        "points": null,
+        "position": 7,
+        "prefix": "RSVP",
+        "priority": "High",
+        "sprint_id": null,
+        "sprint_logs": [],
+        "status": "Todo",
+        "title": "Reader view",
+        "updated_at": "2026-11-30T19:52:13.383068130Z"
+      },
+      {
+        "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
+        "card_number": 9,
+        "column_id": "11beafe1-86a6-47bf-a5b9-ebc89e2f83d7",
+        "completed_at": null,
+        "created_at": "2026-11-30T19:52:13.390985358Z",
+        "description": "main.rs. clap derive with FILE, --wpm, --format; terminal setup and restore (including on panic); crossterm event loop driving the player. Keys: Space, +/-, ↑/↓, q.",
+        "due_date": null,
+        "id": "19fbd120-93fc-470e-8c44-e734f5872345",
+        "labels": [
+          "M1"
+        ],
+        "points": null,
+        "position": 8,
+        "prefix": "RSVP",
+        "priority": "High",
+        "sprint_id": null,
+        "sprint_logs": [],
+        "status": "Todo",
+        "title": "CLI and event loop",
+        "updated_at": "2026-11-30T19:52:13.390985358Z"
+      },
+      {
+        "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
+        "card_number": 10,
+        "column_id": "11beafe1-86a6-47bf-a5b9-ebc89e2f83d7",
+        "completed_at": null,
+        "created_at": "2026-11-30T19:52:13.399626095Z",
+        "description": "Fixture with 300 words, 20 sentences, 4 paragraphs. Fake-clock test at 300 WPM, including punctuation pauses and the resume ramp. Expected ≈ 67 s.",
+        "due_date": null,
+        "id": "20db0b85-ae97-475a-9239-afe65aae01d3",
+        "labels": [
+          "M1"
+        ],
+        "points": null,
+        "position": 9,
+        "prefix": "RSVP",
+        "priority": "Medium",
+        "sprint_id": null,
+        "sprint_logs": [],
+        "status": "Todo",
+        "title": "Acceptance test: accept_300.txt plays in 60–75 s",
+        "updated_at": "2026-11-30T19:52:13.399626095Z"
+      },
+      {
+        "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
+        "card_number": 11,
+        "column_id": "11beafe1-86a6-47bf-a5b9-ebc89e2f83d7",
+        "completed_at": null,
+        "created_at": "2026-11-30T19:52:26.883277423Z",
+        "description": "Markdown parser, all four block policies, panel with highlighting, headings, lists and quotes. See spec.md › Block handling.",
+        "due_date": null,
+        "id": "f8348dd7-fac8-42f8-9212-5f593f414d8e",
+        "labels": [
+          "M2",
+          "milestone"
+        ],
+        "points": null,
+        "position": 10,
+        "prefix": "RSVP",
+        "priority": "Medium",
+        "sprint_id": null,
+        "sprint_logs": [],
+        "status": "Todo",
+        "title": "M2: Markdown and blocks",
+        "updated_at": "2026-11-30T19:52:26.883277423Z"
+      },
+      {
+        "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
+        "card_number": 12,
+        "column_id": "11beafe1-86a6-47bf-a5b9-ebc89e2f83d7",
+        "completed_at": null,
+        "created_at": "2026-11-30T19:52:26.895057773Z",
+        "description": "parse/markdown.rs with pulldown-cmark (tables and math options). Map events: fenced/indented code, tables, display math, images, headings, lists, quotes (as QuoteStart/QuoteEnd breaks), links (anchor text only), inline code. Skip front matter. insta snapshots of fixtures.",
+        "due_date": null,
+        "id": "ee03686b-9902-4ed0-a9f6-2d8518e01d16",
+        "labels": [
+          "M2"
+        ],
+        "points": null,
+        "position": 11,
+        "prefix": "RSVP",
+        "priority": "Medium",
+        "sprint_id": null,
+        "sprint_logs": [],
+        "status": "Todo",
+        "title": "Markdown parser",
+        "updated_at": "2026-11-30T19:52:26.895057773Z"
+      },
+      {
+        "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
+        "card_number": 13,
+        "column_id": "11beafe1-86a6-47bf-a5b9-ebc89e2f83d7",
+        "completed_at": null,
+        "created_at": "2026-11-30T19:52:26.905458654Z",
+        "description": "InBlock state. pause, timed (countdown frozen by scrolling, Space leaves), lines (per-line timing by token count), skip (600 ms placeholder). `▸ code` cue for one word interval before pause/timed blocks, configurable. Fake-clock tests for each policy.",
+        "due_date": null,
+        "id": "8247f043-c34c-4ddb-8a78-fee02a94cda4",
+        "labels": [
+          "M2"
+        ],
+        "points": null,
+        "position": 12,
+        "prefix": "RSVP",
+        "priority": "Medium",
+        "sprint_id": null,
+        "sprint_logs": [],
+        "status": "Todo",
+        "title": "Block policies in the player",
+        "updated_at": "2026-11-30T19:52:26.905458654Z"
+      },
+      {
+        "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
+        "card_number": 14,
+        "column_id": "11beafe1-86a6-47bf-a5b9-ebc89e2f83d7",
+        "completed_at": null,
+        "created_at": "2026-11-30T19:52:26.914844764Z",
+        "description": "ui/panel.rs. Centred bordered panel with a title bar (`code · rust · 14 lines`), syntect highlighting, j/k/↑/↓ vertical and h/l horizontal scroll, no wrapping, scrollbar when needed. Tables with column alignment; math as raw TeX. TestBackend tests.",
+        "due_date": null,
+        "id": "8ddecffa-224f-4038-8c65-bbe85ced9df1",
+        "labels": [
+          "M2"
+        ],
+        "points": null,
+        "position": 13,
+        "prefix": "RSVP",
+        "priority": "Medium",
+        "sprint_id": null,
+        "sprint_logs": [],
+        "status": "Todo",
+        "title": "Block panel",
+        "updated_at": "2026-11-30T19:52:26.914844764Z"
+      },
+      {
+        "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
+        "card_number": 15,
+        "column_id": "11beafe1-86a6-47bf-a5b9-ebc89e2f83d7",
+        "completed_at": null,
+        "created_at": "2026-11-30T19:52:26.923730114Z",
+        "description": "Headings bold in the accent colour, held 2×. `•` cue before list items. `▌` marker per quote nesting level. Links underlined, inline code in the code colour.",
+        "due_date": null,
+        "id": "742af008-8f64-456a-ab17-4972eca8cc04",
+        "labels": [
+          "M2"
+        ],
+        "points": null,
+        "position": 14,
+        "prefix": "RSVP",
+        "priority": "Medium",
+        "sprint_id": null,
+        "sprint_logs": [],
+        "status": "Todo",
+        "title": "Headings, list cues and quote markers in the reader",
+        "updated_at": "2026-11-30T19:52:26.923730114Z"
+      },
+      {
+        "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
+        "card_number": 16,
+        "column_id": "11beafe1-86a6-47bf-a5b9-ebc89e2f83d7",
+        "completed_at": null,
+        "created_at": "2026-11-30T19:52:26.932673950Z",
+        "description": "`b` cycles the current block type's policy for the session. `e` expands the most recently skipped block until the next block is reached. --code/--tables/--math/--images flags.",
+        "due_date": null,
+        "id": "50a62e41-b614-4b2f-b1ed-d9243bab8a1d",
+        "labels": [
+          "M2"
+        ],
+        "points": null,
+        "position": 15,
+        "prefix": "RSVP",
+        "priority": "Medium",
+        "sprint_id": null,
+        "sprint_logs": [],
+        "status": "Todo",
+        "title": "Policy switching: b, e and CLI flags",
+        "updated_at": "2026-11-30T19:52:26.932673950Z"
+      },
+      {
+        "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
+        "card_number": 17,
+        "column_id": "11beafe1-86a6-47bf-a5b9-ebc89e2f83d7",
+        "completed_at": null,
+        "created_at": "2026-11-30T19:52:26.943097589Z",
+        "description": "Markdown fixture with a tall, wide fenced code block. Playback pauses on it, it is highlighted, it scrolls both ways, and indentation is intact.",
+        "due_date": null,
+        "id": "a333df58-e8dd-494b-9f29-83ded1e5ef03",
+        "labels": [
+          "M2"
+        ],
+        "points": null,
+        "position": 16,
+        "prefix": "RSVP",
+        "priority": "Medium",
+        "sprint_id": null,
+        "sprint_logs": [],
+        "status": "Todo",
+        "title": "Acceptance test: fenced code block pauses, highlighted and scrollable",
+        "updated_at": "2026-11-30T19:52:26.943097589Z"
+      },
+      {
+        "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
+        "card_number": 18,
+        "column_id": "11beafe1-86a6-47bf-a5b9-ebc89e2f83d7",
+        "completed_at": null,
+        "created_at": "2026-11-30T19:52:45.228343127Z",
+        "description": "Document index, sentence/paragraph/heading seek, peek, percentage jump, progress bar. See spec.md › Navigation.",
+        "due_date": null,
+        "id": "d45f77a2-ef77-49f1-8216-1df3b21067fa",
+        "labels": [
+          "M3",
+          "milestone"
+        ],
+        "points": null,
+        "position": 17,
+        "prefix": "RSVP",
+        "priority": "Medium",
+        "sprint_id": null,
+        "sprint_logs": [],
+        "status": "Todo",
+        "title": "M3: Navigation",
+        "updated_at": "2026-11-30T19:52:45.228343127Z"
+      },
+      {
+        "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
+        "card_number": 19,
+        "column_id": "11beafe1-86a6-47bf-a5b9-ebc89e2f83d7",
+        "completed_at": null,
+        "created_at": "2026-11-30T19:52:45.237739182Z",
+        "description": "Build `sentences`, `paragraphs` and `headings` once after normalizing, so every seek is a binary search. Unit tests on fixtures.",
+        "due_date": null,
+        "id": "57c8ec01-2e4f-4bac-8436-ca5472a3edaa",
+        "labels": [
+          "M3"
+        ],
+        "points": null,
+        "position": 18,
+        "prefix": "RSVP",
+        "priority": "Medium",
+        "sprint_id": null,
+        "sprint_logs": [],
+        "status": "Todo",
+        "title": "Document index",
+        "updated_at": "2026-11-30T19:52:45.237739182Z"
+      },
+      {
+        "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
+        "card_number": 20,
+        "column_id": "11beafe1-86a6-47bf-a5b9-ebc89e2f83d7",
+        "completed_at": null,
+        "created_at": "2026-11-30T19:52:45.247753713Z",
+        "description": "←/→ word, Shift+←/→ sentence, [/] paragraph, {/} heading. Seeking while playing keeps playing and restarts the ramp; seeking into a block opens it by its policy. Player tests.",
+        "due_date": null,
+        "id": "3c2a1fdd-4e56-44d8-a7c2-c494b72ade0b",
+        "labels": [
+          "M3"
+        ],
+        "points": null,
+        "position": 19,
+        "prefix": "RSVP",
+        "priority": "Medium",
+        "sprint_id": null,
+        "sprint_logs": [],
+        "status": "Todo",
+        "title": "Seek keys",
+        "updated_at": "2026-11-30T19:52:45.247753713Z"
+      },
+      {
+        "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
+        "card_number": 21,
+        "column_id": "11beafe1-86a6-47bf-a5b9-ebc89e2f83d7",
+        "completed_at": null,
+        "created_at": "2026-11-30T19:52:45.256630023Z",
+        "description": "Input mode shown in the bottom bar; Esc cancels. --from PERCENT on the CLI uses the same code path.",
+        "due_date": null,
+        "id": "b50e532a-7cc5-4b9b-8621-7660e21ebc87",
+        "labels": [
+          "M3"
+        ],
+        "points": null,
+        "position": 20,
+        "prefix": "RSVP",
+        "priority": "Medium",
+        "sprint_id": null,
+        "sprint_logs": [],
+        "status": "Todo",
+        "title": "Percentage jump (g + digits + Enter) and --from",
+        "updated_at": "2026-11-30T19:52:45.256630023Z"
+      },
+      {
+        "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
+        "card_number": 22,
+        "column_id": "11beafe1-86a6-47bf-a5b9-ebc89e2f83d7",
+        "completed_at": null,
+        "created_at": "2026-11-30T19:52:45.264199104Z",
+        "description": "`p` enters Peek from any state: the current paragraph as wrapped text with the current word highlighted, playback paused. Esc or p returns to the previous state.",
+        "due_date": null,
+        "id": "3bac1701-ad8a-4738-b983-6e2b434a28d1",
+        "labels": [
+          "M3"
+        ],
+        "points": null,
+        "position": 21,
+        "prefix": "RSVP",
+        "priority": "Medium",
+        "sprint_id": null,
+        "sprint_logs": [],
+        "status": "Todo",
+        "title": "Peek view",
+        "updated_at": "2026-11-30T19:52:45.264199104Z"
+      },
+      {
+        "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
+        "card_number": 23,
+        "column_id": "11beafe1-86a6-47bf-a5b9-ebc89e2f83d7",
+        "completed_at": null,
+        "created_at": "2026-11-30T19:52:45.271689301Z",
+        "description": "ui/bars.rs. Top: file name and heading path (`Ch. 3 › Ownership`), dimmable. Bottom: progress bar, %, WPM, time left at current speed, state (▶ / ‖ / code). `f` hides both. TestBackend tests.",
+        "due_date": null,
+        "id": "1331ee9d-64ce-4084-a2a8-a0975181b972",
+        "labels": [
+          "M3"
+        ],
+        "points": null,
+        "position": 22,
+        "prefix": "RSVP",
+        "priority": "Medium",
+        "sprint_id": null,
+        "sprint_logs": [],
+        "status": "Todo",
+        "title": "Top and bottom bars, focus mode",
+        "updated_at": "2026-11-30T19:52:45.271689301Z"
+      },
+      {
+        "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
+        "card_number": 24,
+        "column_id": "11beafe1-86a6-47bf-a5b9-ebc89e2f83d7",
+        "completed_at": null,
+        "created_at": "2026-11-30T19:52:45.279621952Z",
+        "description": "Config file, resume state, themes, help overlay. See spec.md › Config and Resume state.",
+        "due_date": null,
+        "id": "a10cd973-2772-4473-bc6d-e3366c05a8cd",
+        "labels": [
+          "M4",
+          "milestone"
+        ],
+        "points": null,
+        "position": 23,
+        "prefix": "RSVP",
+        "priority": "Medium",
+        "sprint_id": null,
+        "sprint_logs": [],
+        "status": "Todo",
+        "title": "M4: Persistence",
+        "updated_at": "2026-11-30T19:52:45.279621952Z"
+      },
+      {
+        "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
+        "card_number": 25,
+        "column_id": "11beafe1-86a6-47bf-a5b9-ebc89e2f83d7",
+        "completed_at": null,
+        "created_at": "2026-11-30T19:52:45.288080734Z",
+        "description": "config.rs. TOML at $XDG_CONFIG_HOME/rsvp/config.toml (or --config PATH). All keys from spec › Config with defaults; CLI flags win. Clear error on bad values.",
+        "due_date": null,
+        "id": "b0f7722d-758a-468c-a468-86aec743695b",
+        "labels": [
+          "M4"
+        ],
+        "points": null,
+        "position": 24,
+        "prefix": "RSVP",
+        "priority": "Medium",
+        "sprint_id": null,
+        "sprint_logs": [],
+        "status": "Todo",
+        "title": "Config file",
+        "updated_at": "2026-11-30T19:52:45.288080734Z"
+      },
+      {
+        "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
+        "card_number": 26,
+        "column_id": "11beafe1-86a6-47bf-a5b9-ebc89e2f83d7",
+        "completed_at": null,
+        "created_at": "2026-11-30T19:52:45.296000402Z",
+        "description": "state.rs. positions.json in $XDG_STATE_HOME/rsvp with content_hash, path, unit_index, wpm, last_read, parse_key, anchor. Lookup: exact → re-anchor → percentage fallback (shown in the bottom bar). Prune entries older than 180 days. Saved on q. --no-resume.",
+        "due_date": null,
+        "id": "7de696ca-e3d1-4166-b086-ed84b4b7d4fc",
+        "labels": [
+          "M4"
+        ],
+        "points": null,
+        "position": 25,
+        "prefix": "RSVP",
+        "priority": "Medium",
+        "sprint_id": null,
+        "sprint_logs": [],
+        "status": "Todo",
+        "title": "Resume state",
+        "updated_at": "2026-11-30T19:52:45.296000402Z"
+      },
+      {
+        "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
+        "card_number": 27,
+        "column_id": "11beafe1-86a6-47bf-a5b9-ebc89e2f83d7",
+        "completed_at": null,
+        "created_at": "2026-11-30T19:52:45.303683748Z",
+        "description": "Accent, code and dim colours; a few built-in themes selectable by name; [theme] overrides from config.",
+        "due_date": null,
+        "id": "7094f936-e6da-4a86-8255-d2e3f426eb58",
+        "labels": [
+          "M4"
+        ],
+        "points": null,
+        "position": 26,
+        "prefix": "RSVP",
+        "priority": "Low",
+        "sprint_id": null,
+        "sprint_logs": [],
+        "status": "Todo",
+        "title": "Themes and --theme",
+        "updated_at": "2026-11-30T19:52:45.303683748Z"
+      },
+      {
+        "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
+        "card_number": 28,
+        "column_id": "11beafe1-86a6-47bf-a5b9-ebc89e2f83d7",
+        "completed_at": null,
+        "created_at": "2026-11-30T19:52:45.311086883Z",
+        "description": "ui/help.rs. `?` shows the keybinding table; Esc closes it. Playback paused while open.",
+        "due_date": null,
+        "id": "f5f82194-5f7e-4c63-b599-89954b54fa83",
+        "labels": [
+          "M4"
+        ],
+        "points": null,
+        "position": 27,
+        "prefix": "RSVP",
+        "priority": "Low",
+        "sprint_id": null,
+        "sprint_logs": [],
+        "status": "Todo",
+        "title": "Help overlay",
+        "updated_at": "2026-11-30T19:52:45.311086883Z"
+      },
+      {
+        "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
+        "card_number": 29,
+        "column_id": "11beafe1-86a6-47bf-a5b9-ebc89e2f83d7",
+        "completed_at": null,
+        "created_at": "2026-11-30T19:52:57.299906597Z",
+        "description": "Span extraction, code and heading detection, noise removal, --no-detect. Behind the `pdf` cargo feature. See spec.md › PDF heuristics.",
+        "due_date": null,
+        "id": "4a938432-605e-4841-8204-f100e9aa0ecc",
+        "labels": [
+          "M5",
+          "milestone"
+        ],
+        "points": null,
+        "position": 28,
+        "prefix": "RSVP",
+        "priority": "Medium",
+        "sprint_id": null,
+        "sprint_logs": [],
+        "status": "Todo",
+        "title": "M5: PDF",
+        "updated_at": "2026-11-30T19:52:57.299906597Z"
+      },
+      {
+        "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
+        "card_number": 30,
+        "column_id": "11beafe1-86a6-47bf-a5b9-ebc89e2f83d7",
+        "completed_at": null,
+        "created_at": "2026-11-30T19:52:57.311570307Z",
+        "description": "Open question in spec. MuPDF makes the default binary AGPL; pdfium-render is Apache-2.0/MIT but needs the pdfium library at runtime. Decide before M5 work starts, then update the spec.",
+        "due_date": null,
+        "id": "378394aa-4467-4e2b-af52-5d652a63268e",
+        "labels": [
+          "M5"
+        ],
+        "points": null,
+        "position": 29,
+        "prefix": "RSVP",
+        "priority": "High",
+        "sprint_id": null,
+        "sprint_logs": [],
+        "status": "Todo",
+        "title": "Decide PDF backend (MuPDF AGPL vs pdfium-render)",
+        "updated_at": "2026-11-30T19:52:57.311570307Z"
+      },
+      {
+        "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
+        "card_number": 31,
+        "column_id": "11beafe1-86a6-47bf-a5b9-ebc89e2f83d7",
+        "completed_at": null,
+        "created_at": "2026-11-30T19:52:57.321445399Z",
+        "description": "parse/pdf.rs behind the `pdf` feature. Text spans with font and position; paragraph break on vertical gap > 1.5 × line height; join words hyphenated across lines. Clear error (mentioning OCR is unsupported) when there is no extractable text.",
+        "due_date": null,
+        "id": "18bbdef8-e1be-46f0-b22b-b6191b501699",
+        "labels": [
+          "M5"
+        ],
+        "points": null,
+        "position": 30,
+        "prefix": "RSVP",
+        "priority": "Medium",
+        "sprint_id": null,
+        "sprint_logs": [],
+        "status": "Todo",
+        "title": "PDF span extraction, paragraphs and hyphenation",
+        "updated_at": "2026-11-30T19:52:57.321445399Z"
+      },
+      {
+        "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
+        "card_number": 32,
+        "column_id": "11beafe1-86a6-47bf-a5b9-ebc89e2f83d7",
+        "completed_at": null,
+        "created_at": "2026-11-30T19:52:57.330642084Z",
+        "description": "Drop running headers, footers and page numbers: text repeated at the same position on most pages, or a lone number near the page edge.",
+        "due_date": null,
+        "id": "96abe5a9-8a0a-4fb2-9cb0-3422c2868255",
+        "labels": [
+          "M5"
+        ],
+        "points": null,
+        "position": 31,
+        "prefix": "RSVP",
+        "priority": "Medium",
+        "sprint_id": null,
+        "sprint_logs": [],
+        "status": "Todo",
+        "title": "PDF noise removal",
+        "updated_at": "2026-11-30T19:52:57.330642084Z"
+      },
+      {
+        "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
+        "card_number": 33,
+        "column_id": "11beafe1-86a6-47bf-a5b9-ebc89e2f83d7",
+        "completed_at": null,
+        "created_at": "2026-11-30T19:52:57.339573363Z",
+        "description": "Monospace runs → Block::Code with line breaks and indentation rebuilt from x offsets. Font size above body size → Heading, level by size rank. --no-detect disables both. Acceptance: a PDF with monospace code gives a Block::Code with its line breaks kept.",
+        "due_date": null,
+        "id": "a6656de4-e5bb-48e4-9b61-358812e78bc4",
+        "labels": [
+          "M5"
+        ],
+        "points": null,
+        "position": 32,
+        "prefix": "RSVP",
+        "priority": "Medium",
+        "sprint_id": null,
+        "sprint_logs": [],
+        "status": "Todo",
+        "title": "PDF code and heading detection, --no-detect",
+        "updated_at": "2026-11-30T19:52:57.339573363Z"
+      },
+      {
+        "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
+        "card_number": 34,
+        "column_id": "11beafe1-86a6-47bf-a5b9-ebc89e2f83d7",
+        "completed_at": null,
+        "created_at": "2026-11-30T19:52:57.349733844Z",
+        "description": "Walk every acceptance criterion in spec.md and tick it; clippy -D warnings and cargo test clean; build with and without the `pdf` feature. Settle the remaining open questions (binary name, `lines` default for short blocks).",
+        "due_date": null,
+        "id": "dc7abf9b-b56c-4e43-b7d7-cda362aa03ca",
+        "labels": [
+          "M5"
+        ],
+        "points": null,
+        "position": 33,
+        "prefix": "RSVP",
+        "priority": "Medium",
+        "sprint_id": null,
+        "sprint_logs": [],
+        "status": "Todo",
+        "title": "Final acceptance pass",
+        "updated_at": "2026-11-30T19:52:57.349733844Z"
+      }
+    ],
+    "columns": [
+      {
+        "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
+        "created_at": "2026-11-30T19:50:41.087165842Z",
+        "default_status": "Todo",
+        "id": "11beafe1-86a6-47bf-a5b9-ebc89e2f83d7",
+        "name": "TODO",
+        "position": 0,
+        "updated_at": "2026-11-30T19:50:41.087165842Z",
+        "wip_limit": null
+      },
+      {
+        "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
+        "created_at": "2026-11-30T19:50:41.087169762Z",
+        "default_status": "InProgress",
+        "id": "4b466377-7407-4627-a464-6ff83657f01b",
+        "name": "Doing",
+        "position": 1,
+        "updated_at": "2026-11-30T19:50:41.087169762Z",
+        "wip_limit": null
+      },
+      {
+        "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
+        "created_at": "2026-11-30T19:50:41.087170121Z",
+        "default_status": "Done",
+        "id": "f19ac126-fdbe-4745-a184-62d86e322fd1",
+        "name": "Complete",
+        "position": 2,
+        "updated_at": "2026-11-30T19:50:41.087170121Z",
+        "wip_limit": null
+      }
+    ],
+    "graph": {
+      "blocks": {
+        "edges": []
+      },
+      "relates": {
+        "edges": []
+      },
+      "spawns": {
+        "edges": [
+          {
+            "archived_at": null,
+            "created_at": "2026-11-30T19:53:17.027644768Z",
+            "source": "33652438-9382-463c-a6e7-25d66d78cf4c",
+            "target": "87e9957d-e7da-4263-b506-57769930e0fc"
+          },
+          {
+            "archived_at": null,
+            "created_at": "2026-11-30T19:53:17.036303224Z",
+            "source": "33652438-9382-463c-a6e7-25d66d78cf4c",
+            "target": "5885f72b-3e04-4b5e-a284-6fa4809d18f6"
+          },
+          {
+            "archived_at": null,
+            "created_at": "2026-11-30T19:53:17.046900724Z",
+            "source": "33652438-9382-463c-a6e7-25d66d78cf4c",
+            "target": "be799fba-ba5a-405c-9bcd-3c1bd226b971"
+          },
+          {
+            "archived_at": null,
+            "created_at": "2026-11-30T19:53:17.054759702Z",
+            "source": "33652438-9382-463c-a6e7-25d66d78cf4c",
+            "target": "257b06f3-90a4-45d9-8409-208c2698a2ba"
+          },
+          {
+            "archived_at": null,
+            "created_at": "2026-11-30T19:53:17.061760152Z",
+            "source": "33652438-9382-463c-a6e7-25d66d78cf4c",
+            "target": "d57e7c28-fcf2-4db8-991c-9bab0f43fdf0"
+          },
+          {
+            "archived_at": null,
+            "created_at": "2026-11-30T19:53:17.069823184Z",
+            "source": "33652438-9382-463c-a6e7-25d66d78cf4c",
+            "target": "6b4e3a52-933f-4911-9cba-cbba0cff7810"
+          },
+          {
+            "archived_at": null,
+            "created_at": "2026-11-30T19:53:17.077033750Z",
+            "source": "33652438-9382-463c-a6e7-25d66d78cf4c",
+            "target": "9e9e868a-16bd-4f9b-98cd-24f6b5c20c11"
+          },
+          {
+            "archived_at": null,
+            "created_at": "2026-11-30T19:53:17.084264706Z",
+            "source": "33652438-9382-463c-a6e7-25d66d78cf4c",
+            "target": "19fbd120-93fc-470e-8c44-e734f5872345"
+          },
+          {
+            "archived_at": null,
+            "created_at": "2026-11-30T19:53:17.092207195Z",
+            "source": "33652438-9382-463c-a6e7-25d66d78cf4c",
+            "target": "20db0b85-ae97-475a-9239-afe65aae01d3"
+          },
+          {
+            "archived_at": null,
+            "created_at": "2026-11-30T19:53:17.100501977Z",
+            "source": "f8348dd7-fac8-42f8-9212-5f593f414d8e",
+            "target": "ee03686b-9902-4ed0-a9f6-2d8518e01d16"
+          },
+          {
+            "archived_at": null,
+            "created_at": "2026-11-30T19:53:17.108353133Z",
+            "source": "f8348dd7-fac8-42f8-9212-5f593f414d8e",
+            "target": "8247f043-c34c-4ddb-8a78-fee02a94cda4"
+          },
+          {
+            "archived_at": null,
+            "created_at": "2026-11-30T19:53:17.115853659Z",
+            "source": "f8348dd7-fac8-42f8-9212-5f593f414d8e",
+            "target": "8ddecffa-224f-4038-8c65-bbe85ced9df1"
+          },
+          {
+            "archived_at": null,
+            "created_at": "2026-11-30T19:53:17.123346592Z",
+            "source": "f8348dd7-fac8-42f8-9212-5f593f414d8e",
+            "target": "742af008-8f64-456a-ab17-4972eca8cc04"
+          },
+          {
+            "archived_at": null,
+            "created_at": "2026-11-30T19:53:17.130243822Z",
+            "source": "f8348dd7-fac8-42f8-9212-5f593f414d8e",
+            "target": "50a62e41-b614-4b2f-b1ed-d9243bab8a1d"
+          },
+          {
+            "archived_at": null,
+            "created_at": "2026-11-30T19:53:17.137748648Z",
+            "source": "f8348dd7-fac8-42f8-9212-5f593f414d8e",
+            "target": "a333df58-e8dd-494b-9f29-83ded1e5ef03"
+          },
+          {
+            "archived_at": null,
+            "created_at": "2026-11-30T19:53:17.144862316Z",
+            "source": "d45f77a2-ef77-49f1-8216-1df3b21067fa",
+            "target": "57c8ec01-2e4f-4bac-8436-ca5472a3edaa"
+          },
+          {
+            "archived_at": null,
+            "created_at": "2026-11-30T19:53:17.151836881Z",
+            "source": "d45f77a2-ef77-49f1-8216-1df3b21067fa",
+            "target": "3c2a1fdd-4e56-44d8-a7c2-c494b72ade0b"
+          },
+          {
+            "archived_at": null,
+            "created_at": "2026-11-30T19:53:17.158380779Z",
+            "source": "d45f77a2-ef77-49f1-8216-1df3b21067fa",
+            "target": "b50e532a-7cc5-4b9b-8621-7660e21ebc87"
+          },
+          {
+            "archived_at": null,
+            "created_at": "2026-11-30T19:53:17.165182485Z",
+            "source": "d45f77a2-ef77-49f1-8216-1df3b21067fa",
+            "target": "3bac1701-ad8a-4738-b983-6e2b434a28d1"
+          },
+          {
+            "archived_at": null,
+            "created_at": "2026-11-30T19:53:17.171833020Z",
+            "source": "d45f77a2-ef77-49f1-8216-1df3b21067fa",
+            "target": "1331ee9d-64ce-4084-a2a8-a0975181b972"
+          },
+          {
+            "archived_at": null,
+            "created_at": "2026-11-30T19:53:17.178936926Z",
+            "source": "a10cd973-2772-4473-bc6d-e3366c05a8cd",
+            "target": "b0f7722d-758a-468c-a468-86aec743695b"
+          },
+          {
+            "archived_at": null,
+            "created_at": "2026-11-30T19:53:17.185880309Z",
+            "source": "a10cd973-2772-4473-bc6d-e3366c05a8cd",
+            "target": "7de696ca-e3d1-4166-b086-ed84b4b7d4fc"
+          },
+          {
+            "archived_at": null,
+            "created_at": "2026-11-30T19:53:17.192718929Z",
+            "source": "a10cd973-2772-4473-bc6d-e3366c05a8cd",
+            "target": "7094f936-e6da-4a86-8255-d2e3f426eb58"
+          },
+          {
+            "archived_at": null,
+            "created_at": "2026-11-30T19:53:17.200036374Z",
+            "source": "a10cd973-2772-4473-bc6d-e3366c05a8cd",
+            "target": "f5f82194-5f7e-4c63-b599-89954b54fa83"
+          },
+          {
+            "archived_at": null,
+            "created_at": "2026-11-30T19:53:17.206653596Z",
+            "source": "4a938432-605e-4841-8204-f100e9aa0ecc",
+            "target": "378394aa-4467-4e2b-af52-5d652a63268e"
+          },
+          {
+            "archived_at": null,
+            "created_at": "2026-11-30T19:53:17.213564422Z",
+            "source": "4a938432-605e-4841-8204-f100e9aa0ecc",
+            "target": "18bbdef8-e1be-46f0-b22b-b6191b501699"
+          },
+          {
+            "archived_at": null,
+            "created_at": "2026-11-30T19:53:17.230195366Z",
+            "source": "4a938432-605e-4841-8204-f100e9aa0ecc",
+            "target": "96abe5a9-8a0a-4fb2-9cb0-3422c2868255"
+          },
+          {
+            "archived_at": null,
+            "created_at": "2026-11-30T19:53:17.238897143Z",
+            "source": "4a938432-605e-4841-8204-f100e9aa0ecc",
+            "target": "a6656de4-e5bb-48e4-9b61-358812e78bc4"
+          },
+          {
+            "archived_at": null,
+            "created_at": "2026-11-30T19:53:17.245344766Z",
+            "source": "4a938432-605e-4841-8204-f100e9aa0ecc",
+            "target": "dc7abf9b-b56c-4e43-b7d7-cda362aa03ca"
+          }
+        ]
+      }
+    },
+    "labels": [
+      {
+        "color": "#e5484d",
+        "description": "Plain-text RSVP",
+        "name": "M1"
+      },
+      {
+        "color": "#f76b15",
+        "description": "Markdown and blocks",
+        "name": "M2"
+      },
+      {
+        "color": "#ffc53d",
+        "description": "Navigation",
+        "name": "M3"
+      },
+      {
+        "color": "#30a46c",
+        "description": "Persistence",
+        "name": "M4"
+      },
+      {
+        "color": "#3e63dd",
+        "description": "PDF",
+        "name": "M5"
+      },
+      {
+        "color": "#8e4ec6",
+        "description": "Parent card grouping a milestone's tasks",
+        "name": "milestone"
+      }
+    ],
+    "prefixes": [
+      {
+        "card_counter": 34,
+        "name": "rsvp",
+        "sprint_counter": 0
+      }
+    ],
+    "sprints": []
+  }
+}
