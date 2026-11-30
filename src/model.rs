@@ -26,8 +26,9 @@ pub struct Word {
 }
 
 /// Punctuation pause after a word. Detected after stripping trailing
-/// closing quotes and brackets, so `end."` is a `Sentence`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+/// closing quotes and brackets, so `end."` is a `Sentence`. Ordered from
+/// shortest to longest pause.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Default)]
 pub enum Pause {
     #[default]
     None,
