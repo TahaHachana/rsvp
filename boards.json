@@ -2,7 +2,7 @@
   "version": 18,
   "metadata": {
     "instance_id": "4f3f4f9f-aeec-4b8b-9cf7-c88ac3c753c4",
-    "saved_at": "2026-12-01T04:40:21.363766935Z",
+    "saved_at": "2026-12-01T04:41:07.592679568Z",
     "writer_version": "0.13.1",
     "writer_commit": "31c784413e00e53dcedce69f3b1d89e34d6db22d"
   },
@@ -30,29 +30,6 @@
       }
     ],
     "cards": [
-      {
-        "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
-        "card_number": 1,
-        "column_id": "11beafe1-86a6-47bf-a5b9-ebc89e2f83d7",
-        "completed_at": null,
-        "created_at": "2026-11-30T19:51:56.102407197Z",
-        "description": "Model, normalizer, player, reader view, WPM and pause keys. Done when a .txt file plays word by word with the pivot pinned. See spec.md › Milestones.",
-        "due_date": null,
-        "id": "33652438-9382-463c-a6e7-25d66d78cf4c",
-        "labels": [
-          "M1",
-          "milestone"
-        ],
-        "points": null,
-        "position": 0,
-        "prefix": "RSVP",
-        "priority": "High",
-        "sprint_id": null,
-        "sprint_logs": [],
-        "status": "Todo",
-        "title": "M1: Plain-text RSVP",
-        "updated_at": "2026-11-30T19:51:56.102407197Z"
-      },
       {
         "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
         "card_number": 2,
@@ -232,8 +209,8 @@
       {
         "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
         "card_number": 10,
-        "column_id": "11beafe1-86a6-47bf-a5b9-ebc89e2f83d7",
-        "completed_at": null,
+        "column_id": "f19ac126-fdbe-4745-a184-62d86e322fd1",
+        "completed_at": "2026-12-01T04:41:07.581695108Z",
         "created_at": "2026-11-30T19:52:13.399626095Z",
         "description": "Fixture with 300 words, 20 sentences, 4 paragraphs. Fake-clock test at 300 WPM, including punctuation pauses and the resume ramp. Expected ≈ 67 s.",
         "due_date": null,
@@ -242,14 +219,37 @@
           "M1"
         ],
         "points": null,
-        "position": 9,
+        "position": 8,
         "prefix": "RSVP",
         "priority": "Medium",
         "sprint_id": null,
         "sprint_logs": [],
-        "status": "Todo",
+        "status": "Done",
         "title": "Acceptance test: accept_300.txt plays in 60–75 s",
-        "updated_at": "2026-11-30T19:52:13.399626095Z"
+        "updated_at": "2026-12-01T04:41:07.581695072Z"
+      },
+      {
+        "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
+        "card_number": 1,
+        "column_id": "f19ac126-fdbe-4745-a184-62d86e322fd1",
+        "completed_at": "2026-12-01T04:41:07.592600151Z",
+        "created_at": "2026-11-30T19:51:56.102407197Z",
+        "description": "Model, normalizer, player, reader view, WPM and pause keys. Done when a .txt file plays word by word with the pivot pinned. See spec.md › Milestones.",
+        "due_date": null,
+        "id": "33652438-9382-463c-a6e7-25d66d78cf4c",
+        "labels": [
+          "M1",
+          "milestone"
+        ],
+        "points": null,
+        "position": 9,
+        "prefix": "RSVP",
+        "priority": "High",
+        "sprint_id": null,
+        "sprint_logs": [],
+        "status": "Done",
+        "title": "M1: Plain-text RSVP",
+        "updated_at": "2026-12-01T04:41:07.592600083Z"
       },
       {
         "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
