@@ -169,6 +169,23 @@ impl Format {
     }
 }
 
+/// Quote nesting depth at each unit: how many `QuoteStart` markers are
+/// open there. A `QuoteStart` counts itself; a `QuoteEnd` does not.
+pub fn quote_depths(units: &[Unit]) -> Vec<u8> {
+    let mut depth: u8 = 0;
+    units
+        .iter()
+        .map(|u| {
+            match u {
+                Unit::Break(BreakKind::QuoteStart) => depth = depth.saturating_add(1),
+                Unit::Break(BreakKind::QuoteEnd) => depth = depth.saturating_sub(1),
+                _ => {}
+            }
+            depth
+        })
+        .collect()
+}
+
 /// 64-bit FNV-1a. Chosen because, unlike `std`'s `DefaultHasher`, its output
 /// is stable across Rust versions, which resume state stored on disk needs.
 pub fn content_hash(bytes: &[u8]) -> u64 {
@@ -211,6 +228,32 @@ mod tests {
         assert_eq!(Format::from_path(Path::new("dir/a.pdf")), Some(Format::Pdf));
         assert_eq!(Format::from_path(Path::new("a.epub")), None);
         assert_eq!(Format::from_path(Path::new("README")), None);
+    }
+
+    #[test]
+    fn quote_depths_track_nesting() {
+        use BreakKind::{QuoteEnd, QuoteStart};
+        let w = || {
+            Unit::Word(Word {
+                text: "w".into(),
+                orp: 0,
+                pause: Pause::None,
+                style: InlineStyle::default(),
+            })
+        };
+        let units = [
+            w(),
+            Unit::Break(QuoteStart),
+            w(),
+            Unit::Break(QuoteStart),
+            w(),
+            Unit::Break(QuoteEnd),
+            w(),
+            Unit::Break(QuoteEnd),
+            w(),
+            Unit::Break(QuoteEnd), // unbalanced: stays at 0
+        ];
+        assert_eq!(quote_depths(&units), [0, 1, 1, 2, 2, 1, 1, 0, 0, 0]);
     }
 
     #[test]

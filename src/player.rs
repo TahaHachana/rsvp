@@ -3,17 +3,28 @@
 //! The player never reads the clock itself: every method that depends on
 //! time takes `now`. The event loop passes `Instant::now()`; tests pass a
 //! fixed start plus whatever offset they want, which makes timing exact.
+//!
+//! A block is shown according to its policy (spec › Block handling):
+//!
+//! - `pause`: an optional `▸ kind` cue for one word interval, then the
+//!   `InBlock` state with the block in a panel until Space.
+//! - `timed`: the same, but the panel closes by itself after
+//!   [`BlockSettings::timed_duration`]. Scrolling freezes that countdown.
+//! - `lines`: the block plays one line at a time, like words.
+//! - `skip`: a placeholder for [`SKIP_PLACEHOLDER`]; `e` expands the most
+//!   recently skipped block into `pause` mode until the next block.
 
 use std::time::{Duration, Instant};
 
-use crate::model::{BreakKind, Document, Unit};
-use crate::timing::Timing;
+use crate::blocks::{self, BlockSettings, Policy, SKIP_PLACEHOLDER};
+use crate::model::{quote_depths, Block, BlockKind, BreakKind, Document, Unit};
+use crate::timing::{self, Timing};
 
 pub const MIN_WPM: u32 = 50;
 pub const MAX_WPM: u32 = 2000;
 
 /// If a deadline was missed by more than this (a stalled terminal, a
-/// suspended laptop), the next unit is timed from now instead of from the
+/// suspended laptop), the next step is timed from now instead of from the
 /// missed deadline, so playback does not race to catch up.
 pub const MAX_LAG: Duration = Duration::from_millis(250);
 
@@ -21,31 +32,66 @@ pub const MAX_LAG: Duration = Duration::from_millis(250);
 pub enum State {
     Playing,
     Paused,
+    /// A `pause` or `timed` block is open in its panel.
+    InBlock,
     Finished,
+}
+
+/// Which part of the current unit is on screen.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Phase {
+    /// The unit itself: a word, heading or list cue, or an open block panel.
+    Unit,
+    /// The `▸ kind` cue before a `pause` or `timed` block.
+    Cue,
+    /// Line `n` of a block in `lines` mode.
+    Line(usize),
+    /// The placeholder of a skipped block.
+    Placeholder,
+}
+
+/// What the screen should show.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum View<'a> {
+    Nothing,
+    Unit(&'a Unit),
+    Cue(BlockKind),
+    Line { block: &'a Block, index: usize },
+    Placeholder(&'a Block),
+    Panel(&'a Block),
 }
 
 #[derive(Debug)]
 pub struct Player {
     doc: Document,
     timing: Timing,
+    blocks: BlockSettings,
     wpm: u32,
-    /// Index of the unit on screen. Always a shown unit (see `is_shown`)
+    /// Index of the current unit. Always a shown unit (see `is_shown`)
     /// unless the document has none.
     pos: usize,
+    phase: Phase,
     state: State,
-    /// When the current unit's time is up. `Some` only while playing.
+    /// When the current step ends: while playing, or while a `timed` block
+    /// counts down.
     deadline: Option<Instant>,
-    /// Units shown since the last resume, for the speed ramp.
+    /// Steps shown since the last resume, for the speed ramp.
     ramp_k: usize,
+    /// The most recently skipped block, which `e` can expand.
+    last_skipped: Option<usize>,
+    /// Quote nesting depth at each unit.
+    quote_depths: Vec<u8>,
 }
 
 impl Player {
     /// A paused player at the first shown unit, or finished if the
     /// document has nothing to show.
-    pub fn new(doc: Document, timing: Timing, wpm: u32) -> Self {
+    pub fn new(doc: Document, timing: Timing, blocks: BlockSettings, wpm: u32) -> Self {
         let first = next_shown(&doc.units, 0);
+        let quote_depths = quote_depths(&doc.units);
         Self {
             pos: first.unwrap_or(0),
+            phase: Phase::Unit,
             state: if first.is_some() {
                 State::Paused
             } else {
@@ -53,9 +99,12 @@ impl Player {
             },
             doc,
             timing,
+            blocks,
             wpm: wpm.clamp(MIN_WPM, MAX_WPM),
             deadline: None,
             ramp_k: 0,
+            last_skipped: None,
+            quote_depths,
         }
     }
 
@@ -75,9 +124,32 @@ impl Player {
         self.wpm
     }
 
-    /// The unit on screen.
+    pub fn block_settings(&self) -> &BlockSettings {
+        &self.blocks
+    }
+
+    /// How many block quotes the current unit is inside.
+    pub fn quote_depth(&self) -> u8 {
+        self.quote_depths.get(self.pos).copied().unwrap_or(0)
+    }
+
+    /// The current unit.
     pub fn current(&self) -> Option<&Unit> {
         self.doc.units.get(self.pos)
+    }
+
+    /// What the screen should show.
+    pub fn view(&self) -> View<'_> {
+        let Some(unit) = self.current() else {
+            return View::Nothing;
+        };
+        match (unit, self.phase) {
+            (Unit::Block(block), _) if self.state == State::InBlock => View::Panel(block),
+            (Unit::Block(block), Phase::Cue) => View::Cue(block.kind()),
+            (Unit::Block(block), Phase::Line(index)) => View::Line { block, index },
+            (Unit::Block(block), Phase::Placeholder) => View::Placeholder(block),
+            _ => View::Unit(unit),
+        }
     }
 
     /// When the player next needs a `tick`. The event loop can wait for
@@ -87,26 +159,17 @@ impl Player {
     }
 
     /// Starts or resumes playback. The speed ramp restarts and the current
-    /// unit gets its full time again.
-    ///
-    /// Until block policies arrive (RSVP-13), every block behaves like the
-    /// `pause` policy: playback stops on it, and resuming moves past it.
+    /// step gets its full time again.
     pub fn play(&mut self, now: Instant) {
         if self.state != State::Paused {
             return;
         }
-        if matches!(self.current(), Some(Unit::Block(_))) {
-            match next_shown(&self.doc.units, self.pos + 1) {
-                Some(next) => self.pos = next,
-                None => {
-                    self.state = State::Finished;
-                    return;
-                }
-            }
-        }
         self.state = State::Playing;
         self.ramp_k = 0;
-        self.start_unit(now);
+        match self.phase {
+            Phase::Line(n) => self.start_line(n, now),
+            _ => self.enter(now),
+        }
     }
 
     pub fn pause(&mut self) {
@@ -116,15 +179,56 @@ impl Player {
         }
     }
 
+    /// Space: play or pause, or leave an open block and resume.
     pub fn toggle(&mut self, now: Instant) {
         match self.state {
             State::Playing => self.pause(),
             State::Paused => self.play(now),
+            State::InBlock => self.leave_block(now),
             State::Finished => {}
         }
     }
 
-    /// Sets the speed, clamped to `MIN_WPM..=MAX_WPM`. The unit on screen
+    /// Stops a `timed` block's countdown, as when the reader scrolls it.
+    /// The panel then stays open like `pause` until Space.
+    pub fn freeze_countdown(&mut self) {
+        if self.state == State::InBlock {
+            self.deadline = None;
+        }
+    }
+
+    /// `e`: opens the most recently skipped block in `pause` mode. Leaving it
+    /// resumes playback after the block.
+    pub fn expand_skipped(&mut self) -> bool {
+        let Some(i) = self.last_skipped.take() else {
+            return false;
+        };
+        self.pos = i;
+        self.phase = Phase::Unit;
+        self.state = State::InBlock;
+        self.deadline = None;
+        true
+    }
+
+    /// `b`: switches the current block's type to its next policy for the
+    /// rest of the session, and restarts the block under it right away
+    /// (without the cue), resuming playback if it was paused. Returns the
+    /// block type and its new policy, or `None` if the current unit is not
+    /// a block.
+    pub fn cycle_policy(&mut self, now: Instant) -> Option<(BlockKind, Policy)> {
+        let kind = match self.current() {
+            Some(Unit::Block(block)) => block.kind(),
+            _ => return None,
+        };
+        let policy = self.blocks.policy(kind).next();
+        self.blocks.set_policy(kind, policy);
+        self.state = State::Playing;
+        self.ramp_k = 0;
+        self.enter_block(now, false);
+        Some((kind, policy))
+    }
+
+    /// Sets the speed, clamped to `MIN_WPM..=MAX_WPM`. The current step
     /// keeps its deadline; the new speed applies from the next one.
     pub fn set_wpm(&mut self, wpm: u32) {
         self.wpm = wpm.clamp(MIN_WPM, MAX_WPM);
@@ -134,10 +238,10 @@ impl Player {
         self.set_wpm(self.wpm.saturating_add_signed(delta));
     }
 
-    /// Advances playback if the current unit's time is up. Returns whether
-    /// the unit on screen changed.
+    /// Advances playback if the current step's time is up. Returns whether
+    /// the screen changed.
     ///
-    /// At most one unit advances per call, so every unit is on screen for
+    /// At most one step advances per call, so every step is on screen for
     /// at least one frame. The next deadline counts from the missed one,
     /// not from `now`, so a late tick does not make timing drift.
     pub fn tick(&mut self, now: Instant) -> bool {
@@ -152,34 +256,122 @@ impl Player {
         } else {
             deadline
         };
-        match next_shown(&self.doc.units, self.pos + 1) {
-            None => {
-                self.state = State::Finished;
-                self.deadline = None;
-                false
+        match (self.state, self.phase) {
+            (State::InBlock, _) => self.advance(start),
+            (State::Playing, Phase::Cue) => self.open_block(start),
+            (State::Playing, Phase::Line(n)) if n + 1 < self.line_count() => {
+                self.start_line(n + 1, start);
             }
+            (State::Playing, _) => self.advance(start),
+            (State::Paused | State::Finished, _) => return false,
+        }
+        true
+    }
+
+    /// Leaves an open block and plays on from the next unit.
+    fn leave_block(&mut self, now: Instant) {
+        self.state = State::Playing;
+        self.ramp_k = 0;
+        self.advance(now);
+    }
+
+    /// Moves to the next shown unit and starts it, or finishes.
+    fn advance(&mut self, start: Instant) {
+        match next_shown(&self.doc.units, self.pos + 1) {
             Some(next) => {
                 self.pos = next;
-                self.start_unit(start);
-                true
+                self.state = State::Playing;
+                self.enter(start);
+            }
+            None => {
+                self.state = State::Finished;
+                self.phase = Phase::Unit;
+                self.deadline = None;
             }
         }
     }
 
-    /// Times the current unit from `start`, or pauses on a block.
-    fn start_unit(&mut self, start: Instant) {
-        match self
+    /// Starts the current unit from `start`: times a word, or begins a
+    /// block according to its policy.
+    fn enter(&mut self, start: Instant) {
+        self.phase = Phase::Unit;
+        if matches!(self.current(), Some(Unit::Block(_))) {
+            self.enter_block(start, self.blocks.cue);
+            return;
+        }
+        let d = self
             .timing
-            .duration(&self.doc.units, self.pos, self.wpm, self.ramp_k)
-        {
-            Some(d) => {
-                self.deadline = Some(start + d);
-                self.ramp_k += 1;
+            .duration(&self.doc.units, self.pos, self.wpm, self.ramp_k);
+        self.schedule(start, d.unwrap_or_default());
+    }
+
+    /// Starts the current block according to its policy, with or without
+    /// the `▸ kind` cue first.
+    fn enter_block(&mut self, start: Instant, cue: bool) {
+        self.phase = Phase::Unit;
+        let Some(Unit::Block(block)) = self.current() else {
+            return;
+        };
+        let policy = self.blocks.policy(block.kind());
+        // Reaching another block ends the chance to expand a skipped one.
+        self.last_skipped = None;
+        match policy {
+            Policy::Pause | Policy::Timed if cue => {
+                self.phase = Phase::Cue;
+                let d = self.step(1.0);
+                self.schedule(start, d);
             }
-            None => {
-                self.state = State::Paused;
-                self.deadline = None;
+            Policy::Pause | Policy::Timed => self.open_block(start),
+            Policy::Lines if self.line_count() > 0 => self.start_line(0, start),
+            Policy::Lines => self.advance(start),
+            Policy::Skip => {
+                self.phase = Phase::Placeholder;
+                self.last_skipped = Some(self.pos);
+                self.schedule(start, SKIP_PLACEHOLDER);
             }
+        }
+    }
+
+    /// Opens the current block's panel: `InBlock`, with a countdown for
+    /// `timed`.
+    fn open_block(&mut self, start: Instant) {
+        self.phase = Phase::Unit;
+        self.state = State::InBlock;
+        self.deadline = match self.current() {
+            Some(Unit::Block(block)) if self.blocks.policy(block.kind()) == Policy::Timed => {
+                Some(start + self.blocks.timed_duration(block))
+            }
+            _ => None,
+        };
+    }
+
+    fn start_line(&mut self, n: usize, start: Instant) {
+        self.phase = Phase::Line(n);
+        let factor = match self.current() {
+            Some(Unit::Block(block)) => blocks::lines(block)
+                .get(n)
+                .map_or(1.0, |l| blocks::line_factor(l)),
+            _ => 1.0,
+        };
+        let d = self.step(factor);
+        self.schedule(start, d);
+    }
+
+    /// `factor` base intervals at the current speed and ramp.
+    fn step(&self, factor: f64) -> Duration {
+        let ramp = timing::ramp_speed(self.ramp_k, self.timing.ramp_words);
+        timing::base(self.wpm).mul_f64(factor / ramp)
+    }
+
+    fn schedule(&mut self, start: Instant, d: Duration) {
+        self.deadline = Some(start + d);
+        self.ramp_k += 1;
+    }
+
+    fn line_count(&self) -> usize {
+        match self.current() {
+            Some(Unit::Block(block)) => blocks::lines(block).len(),
+            _ => 0,
         }
     }
 }
@@ -208,7 +400,7 @@ fn next_shown(units: &[Unit], from: usize) -> Option<usize> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::{Block, Format, InlineStyle, Pause, SourceMeta, Word};
+    use crate::model::{Format, InlineStyle, Pause, SourceMeta, Word};
 
     fn word(text: &str) -> Unit {
         Unit::Word(Word {
@@ -219,10 +411,17 @@ mod tests {
         })
     }
 
-    fn block() -> Unit {
+    fn code(lines: &[&str]) -> Unit {
         Unit::Block(Block::Code {
             lang: None,
-            lines: vec!["x".to_owned()],
+            lines: lines.iter().map(|s| (*s).to_owned()).collect(),
+        })
+    }
+
+    fn image() -> Unit {
+        Unit::Block(Block::Image {
+            alt: "diagram".to_owned(),
+            src: None,
         })
     }
 
@@ -231,20 +430,50 @@ mod tests {
     }
 
     /// Player at 300 WPM: base 200 ms, so a 4-letter word takes 200 ms at
-    /// full speed and 400 ms as the first word after a resume.
-    fn player(units: Vec<Unit>) -> Player {
+    /// full speed and 400 ms as the first step after a resume.
+    fn player_with(units: Vec<Unit>, blocks: BlockSettings) -> Player {
         let doc = Document::new(units, SourceMeta::new(None, Format::Text, b""));
-        Player::new(doc, Timing::default(), 300)
+        Player::new(doc, Timing::default(), blocks, 300)
+    }
+
+    fn player(units: Vec<Unit>) -> Player {
+        player_with(units, BlockSettings::default())
+    }
+
+    fn with_code_policy(policy: Policy) -> BlockSettings {
+        BlockSettings {
+            code: policy,
+            ..BlockSettings::default()
+        }
     }
 
     fn ms(n: u64) -> Duration {
         Duration::from_millis(n)
     }
 
-    /// Ramp speeds for k = 0..5 are 0.5, 0.6, 0.7, 0.8, 0.9, so 4-letter
-    /// words take 400, 333.3, 285.7, 250, 222.2 ms, then 200 ms.
-    fn ramped(k: u32) -> Duration {
-        ms(200).div_f64(0.5 + 0.1 * f64::from(k))
+    /// `factor` base intervals for the k-th step after a resume. Ramp speeds
+    /// for k = 0..5 are 0.5, 0.6, 0.7, 0.8, 0.9, then 1.0.
+    fn ramped(k: u32, factor: f64) -> Duration {
+        let speed = if k >= 5 {
+            1.0
+        } else {
+            0.5 + 0.1 * f64::from(k)
+        };
+        ms(200).mul_f64(factor / speed)
+    }
+
+    /// Ticks exactly at each deadline until the state changes or `steps`
+    /// run out; returns the time of the last tick.
+    fn run_until(p: &mut Player, mut now: Instant, state: State, steps: usize) -> Instant {
+        for _ in 0..steps {
+            if p.state() == state {
+                break;
+            }
+            let Some(d) = p.next_deadline() else { break };
+            now = d;
+            p.tick(now);
+        }
+        now
     }
 
     #[test]
@@ -253,16 +482,17 @@ mod tests {
         assert_eq!(p.state(), State::Paused);
         assert_eq!(p.position(), 1);
         assert_eq!(p.next_deadline(), None);
+        assert_eq!(p.view(), View::Unit(&word("aaaa")));
     }
 
     #[test]
     fn empty_document_is_finished() {
         let mut p = player(vec![]);
         assert_eq!(p.state(), State::Finished);
+        assert_eq!(p.view(), View::Nothing);
         p.play(Instant::now());
         assert_eq!(p.state(), State::Finished);
-        let p = player(vec![para()]);
-        assert_eq!(p.state(), State::Finished);
+        assert_eq!(player(vec![para()]).state(), State::Finished);
     }
 
     #[test]
@@ -271,14 +501,17 @@ mod tests {
         let mut p = player(vec![word("aaaa"), word("bbbb"), word("cccc")]);
         p.play(t0);
         assert_eq!(p.state(), State::Playing);
-        assert_eq!(p.next_deadline(), Some(t0 + ramped(0)));
+        assert_eq!(p.next_deadline(), Some(t0 + ramped(0, 1.0)));
 
-        assert!(!p.tick(t0 + ramped(0) - ms(1)));
+        assert!(!p.tick(t0 + ramped(0, 1.0) - ms(1)));
         assert_eq!(p.position(), 0);
 
-        assert!(p.tick(t0 + ramped(0)));
+        assert!(p.tick(t0 + ramped(0, 1.0)));
         assert_eq!(p.position(), 1);
-        assert_eq!(p.next_deadline(), Some(t0 + ramped(0) + ramped(1)));
+        assert_eq!(
+            p.next_deadline(),
+            Some(t0 + ramped(0, 1.0) + ramped(1, 1.0))
+        );
     }
 
     #[test]
@@ -286,20 +519,22 @@ mod tests {
         let t0 = Instant::now();
         let mut p = player(vec![word("aaaa"), word("bbbb"), word("cccc")]);
         p.play(t0);
-        // Tick 30 ms late: the next deadline still counts from the missed one.
-        p.tick(t0 + ramped(0) + ms(30));
-        assert_eq!(p.next_deadline(), Some(t0 + ramped(0) + ramped(1)));
+        p.tick(t0 + ramped(0, 1.0) + ms(30));
+        assert_eq!(
+            p.next_deadline(),
+            Some(t0 + ramped(0, 1.0) + ramped(1, 1.0))
+        );
     }
 
     #[test]
-    fn long_stall_resyncs_and_advances_one_unit() {
+    fn long_stall_resyncs_and_advances_one_step() {
         let t0 = Instant::now();
         let mut p = player(vec![word("aaaa"), word("bbbb"), word("cccc")]);
         p.play(t0);
         let late = t0 + Duration::from_secs(10);
         assert!(p.tick(late));
-        assert_eq!(p.position(), 1, "one unit per tick, no racing ahead");
-        assert_eq!(p.next_deadline(), Some(late + ramped(1)));
+        assert_eq!(p.position(), 1, "one step per tick, no racing ahead");
+        assert_eq!(p.next_deadline(), Some(late + ramped(1, 1.0)));
     }
 
     #[test]
@@ -307,7 +542,7 @@ mod tests {
         let t0 = Instant::now();
         let mut p = player(vec![word("aaaa"), word("bbbb"), word("cccc")]);
         p.play(t0);
-        p.tick(t0 + ramped(0));
+        p.tick(t0 + ramped(0, 1.0));
         p.pause();
         assert_eq!(p.state(), State::Paused);
         assert_eq!(p.next_deadline(), None);
@@ -318,7 +553,7 @@ mod tests {
         p.toggle(t1);
         assert_eq!(p.state(), State::Playing);
         assert_eq!(p.position(), 1, "resume replays the current word");
-        assert_eq!(p.next_deadline(), Some(t1 + ramped(0)));
+        assert_eq!(p.next_deadline(), Some(t1 + ramped(0, 1.0)));
     }
 
     #[test]
@@ -331,8 +566,8 @@ mod tests {
             word("bbbb"),
         ]);
         p.play(t0);
-        // `aaaa` is followed by a paragraph break: 1.0 × (1 + 1.5) / 0.5.
-        let first = ms(1000);
+        // `aaaa` is followed by a paragraph break: 1.0 × (1 + 1.5).
+        let first = ramped(0, 2.5);
         assert_eq!(p.next_deadline(), Some(t0 + first));
         p.tick(t0 + first);
         assert_eq!(p.position(), 3);
@@ -343,7 +578,7 @@ mod tests {
         let t0 = Instant::now();
         let mut p = player(vec![word("aaaa"), para()]);
         p.play(t0);
-        assert!(!p.tick(t0 + ms(1000)));
+        assert!(p.tick(t0 + ramped(0, 2.5)));
         assert_eq!(p.state(), State::Finished);
         assert_eq!(p.position(), 0, "the last word stays on screen");
         assert_eq!(p.next_deadline(), None);
@@ -352,29 +587,276 @@ mod tests {
     }
 
     #[test]
-    fn pauses_on_a_block_and_resumes_past_it() {
+    fn pause_policy_shows_a_cue_then_opens_the_panel() {
         let t0 = Instant::now();
-        let mut p = player(vec![word("aaaa"), block(), word("bbbb")]);
+        let block = code(&["a", "b"]);
+        let mut p = player(vec![word("aaaa"), block.clone(), word("bbbb")]);
         p.play(t0);
-        assert!(p.tick(t0 + ramped(0)));
-        assert_eq!(p.position(), 1);
-        assert_eq!(p.state(), State::Paused);
-        assert_eq!(p.next_deadline(), None);
 
-        let t1 = t0 + Duration::from_secs(5);
-        p.play(t1);
-        assert_eq!(p.position(), 2);
+        let t1 = t0 + ramped(0, 1.0);
+        p.tick(t1);
         assert_eq!(p.state(), State::Playing);
-        assert_eq!(p.next_deadline(), Some(t1 + ramped(0)));
+        assert_eq!(p.view(), View::Cue(BlockKind::Code));
+        assert_eq!(
+            p.next_deadline(),
+            Some(t1 + ramped(1, 1.0)),
+            "one word interval"
+        );
+
+        let t2 = t1 + ramped(1, 1.0);
+        p.tick(t2);
+        assert_eq!(p.state(), State::InBlock);
+        let Unit::Block(b) = &block else {
+            unreachable!()
+        };
+        assert_eq!(p.view(), View::Panel(b));
+        assert_eq!(p.next_deadline(), None, "pause waits for Space");
+        assert!(!p.tick(t2 + Duration::from_secs(600)));
+
+        let t3 = t2 + Duration::from_secs(5);
+        p.toggle(t3);
+        assert_eq!(p.state(), State::Playing);
+        assert_eq!(p.position(), 2);
+        assert_eq!(
+            p.next_deadline(),
+            Some(t3 + ramped(0, 1.0)),
+            "ramp restarts"
+        );
     }
 
     #[test]
-    fn block_at_the_end_finishes_on_resume() {
+    fn cue_can_be_turned_off() {
         let t0 = Instant::now();
-        let mut p = player(vec![block()]);
+        let blocks = BlockSettings {
+            cue: false,
+            ..BlockSettings::default()
+        };
+        let mut p = player_with(vec![word("aaaa"), code(&["a"])], blocks);
+        p.play(t0);
+        p.tick(t0 + ramped(0, 1.0));
+        assert_eq!(p.state(), State::InBlock);
+    }
+
+    #[test]
+    fn timed_policy_counts_down_then_moves_on() {
+        let t0 = Instant::now();
+        let block = code(&["fn main() {", "    go();", "}"]);
+        let mut p = player_with(
+            vec![word("aaaa"), block, word("bbbb")],
+            with_code_policy(Policy::Timed),
+        );
+        p.play(t0);
+        let t2 = run_until(&mut p, t0, State::InBlock, 5);
+        // 3 lines, 5 tokens: 1500 + 1200 + 200 ms.
+        let countdown = ms(2900);
+        assert_eq!(p.next_deadline(), Some(t2 + countdown));
+        assert!(p.tick(t2 + countdown));
+        assert_eq!(p.state(), State::Playing);
+        assert_eq!(p.position(), 2);
+        // Playback continued without a resume, so the ramp keeps counting.
+        assert_eq!(p.next_deadline(), Some(t2 + countdown + ramped(2, 1.0)));
+    }
+
+    #[test]
+    fn scrolling_freezes_the_countdown_and_space_leaves() {
+        let t0 = Instant::now();
+        let mut p = player_with(
+            vec![code(&["x"]), word("bbbb")],
+            with_code_policy(Policy::Timed),
+        );
+        p.play(t0);
+        let t1 = run_until(&mut p, t0, State::InBlock, 3);
+        assert!(p.next_deadline().is_some());
+        p.freeze_countdown();
+        assert_eq!(p.next_deadline(), None);
+        assert!(!p.tick(t1 + Duration::from_secs(60)));
+        assert_eq!(p.state(), State::InBlock);
+        p.toggle(t1 + Duration::from_secs(60));
+        assert_eq!(p.state(), State::Playing);
+        assert_eq!(p.position(), 1);
+    }
+
+    #[test]
+    fn freeze_only_affects_open_blocks() {
+        let t0 = Instant::now();
+        let mut p = player(vec![word("aaaa"), word("bbbb")]);
+        p.play(t0);
+        p.freeze_countdown();
+        assert!(p.next_deadline().is_some());
+    }
+
+    #[test]
+    fn lines_policy_plays_each_line_by_token_count() {
+        let t0 = Instant::now();
+        let block = code(&["let x = 1;", "", "go();"]);
+        let Unit::Block(b) = &block else {
+            unreachable!()
+        };
+        let mut p = player_with(
+            vec![block.clone(), word("bbbb")],
+            with_code_policy(Policy::Lines),
+        );
+        p.play(t0);
+        assert_eq!(p.state(), State::Playing);
+        assert_eq!(p.view(), View::Line { block: b, index: 0 });
+        // 4 tokens, first step after resume.
+        let t1 = t0 + ramped(0, 4.0);
+        assert_eq!(p.next_deadline(), Some(t1));
+
+        p.tick(t1);
+        assert_eq!(p.view(), View::Line { block: b, index: 1 });
+        let t2 = t1 + ramped(1, 0.5);
+        assert_eq!(p.next_deadline(), Some(t2), "blank line: half an interval");
+
+        p.tick(t2);
+        assert_eq!(p.view(), View::Line { block: b, index: 2 });
+        let t3 = t2 + ramped(2, 1.0);
+        p.tick(t3);
+        assert_eq!(p.position(), 1);
+        assert_eq!(p.view(), View::Unit(&word("bbbb")));
+    }
+
+    #[test]
+    fn pausing_in_lines_mode_replays_the_current_line() {
+        let t0 = Instant::now();
+        let mut p = player_with(
+            vec![code(&["a b", "c d e"])],
+            with_code_policy(Policy::Lines),
+        );
+        p.play(t0);
+        p.tick(t0 + ramped(0, 2.0));
+        p.pause();
+        let t1 = t0 + Duration::from_secs(10);
+        p.play(t1);
+        let Some(Unit::Block(b)) = p.current().cloned() else {
+            unreachable!()
+        };
+        assert_eq!(
+            p.view(),
+            View::Line {
+                block: &b,
+                index: 1
+            }
+        );
+        assert_eq!(p.next_deadline(), Some(t1 + ramped(0, 3.0)));
+    }
+
+    #[test]
+    fn empty_block_in_lines_mode_is_passed_over() {
+        let t0 = Instant::now();
+        let mut p = player_with(
+            vec![code(&[]), word("bbbb")],
+            with_code_policy(Policy::Lines),
+        );
+        p.play(t0);
+        assert_eq!(p.position(), 1);
+        assert_eq!(p.state(), State::Playing);
+    }
+
+    #[test]
+    fn skip_policy_shows_a_placeholder_for_600_ms() {
+        let t0 = Instant::now();
+        let mut p = player(vec![word("aaaa"), image(), word("bbbb")]);
+        p.play(t0);
+        let t1 = t0 + ramped(0, 1.0);
+        p.tick(t1);
+        assert!(matches!(p.view(), View::Placeholder(_)));
+        assert_eq!(p.state(), State::Playing);
+        assert_eq!(p.next_deadline(), Some(t1 + SKIP_PLACEHOLDER));
+        p.tick(t1 + SKIP_PLACEHOLDER);
+        assert_eq!(p.position(), 2);
+    }
+
+    #[test]
+    fn e_expands_the_last_skipped_block_until_the_next_block() {
+        let t0 = Instant::now();
+        let mut p = player(vec![image(), word("aaaa"), word("bbbb"), code(&["x"])]);
+        p.play(t0);
+        p.tick(t0 + SKIP_PLACEHOLDER);
+        assert_eq!(p.position(), 1, "past the image");
+
+        assert!(p.expand_skipped());
+        assert_eq!(p.state(), State::InBlock);
+        assert_eq!(p.position(), 0);
+        assert!(matches!(p.view(), View::Panel(Block::Image { .. })));
+        assert_eq!(p.next_deadline(), None, "expanded blocks wait like pause");
+        assert!(!p.expand_skipped(), "only once");
+
+        p.toggle(t0 + Duration::from_secs(3));
+        assert_eq!(p.position(), 1, "leaving resumes after the block");
+
+        // Reaching the next block ends the chance to expand.
+        let mut p = player(vec![image(), word("aaaa"), code(&["x"])]);
+        p.play(t0);
+        run_until(&mut p, t0, State::InBlock, 10);
+        assert!(!p.expand_skipped());
+    }
+
+    #[test]
+    fn b_cycles_the_current_block_policy_and_restarts_it() {
+        let t0 = Instant::now();
+        let mut p = player(vec![
+            word("aaaa"),
+            code(&["a b", "c"]),
+            word("bbbb"),
+            code(&["x"]),
+        ]);
+        p.play(t0);
+        let t1 = run_until(&mut p, t0, State::InBlock, 5);
+
+        // pause -> timed: the panel stays open and starts counting down.
+        assert_eq!(p.cycle_policy(t1), Some((BlockKind::Code, Policy::Timed)));
+        assert_eq!(p.state(), State::InBlock);
+        assert!(p.next_deadline().is_some());
+
+        // timed -> lines: plays line by line, no cue.
+        assert_eq!(p.cycle_policy(t1), Some((BlockKind::Code, Policy::Lines)));
+        assert_eq!(p.state(), State::Playing);
+        assert!(matches!(p.view(), View::Line { index: 0, .. }));
+
+        // lines -> skip: placeholder.
+        assert_eq!(p.cycle_policy(t1), Some((BlockKind::Code, Policy::Skip)));
+        assert!(matches!(p.view(), View::Placeholder(_)));
+
+        // The new policy applies to later code blocks too.
+        run_until(&mut p, t1, State::Finished, 10);
+        assert_eq!(p.block_settings().code, Policy::Skip);
+
+        // Not on a block: nothing happens.
+        let mut p = player(vec![word("aaaa")]);
+        assert_eq!(p.cycle_policy(t0), None);
+        assert_eq!(p.block_settings(), &BlockSettings::default());
+    }
+
+    #[test]
+    fn block_first_and_last() {
+        let t0 = Instant::now();
+        let mut p = player(vec![code(&["x"])]);
         assert_eq!(p.position(), 0);
         p.play(t0);
+        assert_eq!(p.view(), View::Cue(BlockKind::Code));
+        run_until(&mut p, t0, State::InBlock, 3);
+        p.toggle(t0 + Duration::from_secs(1));
         assert_eq!(p.state(), State::Finished);
+    }
+
+    #[test]
+    fn quote_depth_follows_the_position() {
+        let t0 = Instant::now();
+        let mut p = player(vec![
+            word("aaaa"),
+            Unit::Break(BreakKind::QuoteStart),
+            word("bbbb"),
+            Unit::Break(BreakKind::QuoteEnd),
+            word("cccc"),
+        ]);
+        assert_eq!(p.quote_depth(), 0);
+        p.play(t0);
+        let t1 = t0 + ramped(0, 1.0);
+        p.tick(t1);
+        assert_eq!((p.position(), p.quote_depth()), (2, 1));
+        p.tick(t1 + ramped(1, 1.0));
+        assert_eq!((p.position(), p.quote_depth()), (4, 0));
     }
 
     #[test]
@@ -391,17 +873,17 @@ mod tests {
     }
 
     #[test]
-    fn new_wpm_applies_from_the_next_unit() {
+    fn new_wpm_applies_from_the_next_step() {
         let t0 = Instant::now();
         let mut p = player(vec![word("aaaa"), word("bbbb")]);
         p.play(t0);
         p.set_wpm(600);
-        assert_eq!(p.next_deadline(), Some(t0 + ramped(0)));
-        p.tick(t0 + ramped(0));
-        // Base is now 100 ms; second word after resume runs at 0.6×.
+        assert_eq!(p.next_deadline(), Some(t0 + ramped(0, 1.0)));
+        p.tick(t0 + ramped(0, 1.0));
+        // Base is now 100 ms; second step after resume runs at 0.6×.
         assert_eq!(
             p.next_deadline(),
-            Some(t0 + ramped(0) + ms(100).div_f64(0.6))
+            Some(t0 + ramped(0, 1.0) + ms(100).div_f64(0.6))
         );
     }
 }

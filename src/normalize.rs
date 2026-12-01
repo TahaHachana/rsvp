@@ -1,6 +1,7 @@
 //! Tokenizing, ORP and pause detection: turns runs of prose into [`Word`]s.
 //!
-//! Parsers hand each run of same-styled text to [`words`]. Punctuation stays
+//! Parsers hand each run of same-styled text to [`words`], or a whole
+//! paragraph with a style lookup to [`words_with`]. Punctuation stays
 //! attached to its word, because the reader shows it and timing depends on it.
 
 use unicode_segmentation::UnicodeSegmentation;
@@ -27,6 +28,21 @@ pub struct NormalizeOptions {
 /// before it a `Clause` pause instead. A lone dash at the very start of the
 /// run has no word to attach to and is dropped.
 pub fn words(text: &str, style: InlineStyle, opts: &NormalizeOptions) -> Vec<Word> {
+    words_with(text, |_| style, opts)
+}
+
+/// Like [`words`], for text whose style varies: `style_at` gives the style
+/// at a byte offset into `text`.
+///
+/// Styles can change inside a token, as in `**bold**,` where the comma is
+/// plain. A word takes the style at its first letter. Inline code is shown
+/// exactly as written; its pause comes only from punctuation after the code,
+/// so `` `foo`, `` pauses for the comma but `` `a.b.` `` does not pause.
+pub fn words_with(
+    text: &str,
+    style_at: impl Fn(usize) -> InlineStyle,
+    opts: &NormalizeOptions,
+) -> Vec<Word> {
     let mut out: Vec<Word> = Vec::new();
     for token in tokenize(text) {
         if is_dash(token) {
@@ -35,9 +51,21 @@ pub fn words(text: &str, style: InlineStyle, opts: &NormalizeOptions) -> Vec<Wor
             }
             continue;
         }
-        // Inline code is shown exactly as written.
+        // `token` is a slice of `text`, so this is its byte offset.
+        let start = token.as_ptr() as usize - text.as_ptr() as usize;
+        let first_letter = token
+            .char_indices()
+            .find(|(_, c)| c.is_alphanumeric())
+            .map_or(0, |(i, _)| i);
+        let style = style_at(start + first_letter);
         if style.code {
-            out.push(word(token.to_owned(), Pause::None, style));
+            let last = token.char_indices().last().map_or(0, |(i, _)| i);
+            let p = if style_at(start + last).code {
+                Pause::None
+            } else {
+                pause(token)
+            };
+            out.push(word(token.to_owned(), p, style));
             continue;
         }
         let pieces = if opts.split_long_words {
@@ -359,6 +387,57 @@ mod tests {
         assert_eq!(texts(&w), ["std::collections::HashMap."]);
         assert_eq!(w[0].pause, Pause::None);
         assert!(w[0].style.code);
+    }
+
+    #[test]
+    fn words_with_takes_style_from_the_first_letter() {
+        let bold = InlineStyle {
+            bold: true,
+            ..InlineStyle::default()
+        };
+        // "(bold)," where only `bold` is bold.
+        let text = "(bold), plain";
+        let w = words_with(
+            text,
+            |i| {
+                if (1..5).contains(&i) {
+                    bold
+                } else {
+                    InlineStyle::default()
+                }
+            },
+            &NormalizeOptions::default(),
+        );
+        assert_eq!(texts(&w), ["(bold),", "plain"]);
+        assert!(w[0].style.bold);
+        assert_eq!(w[0].pause, Pause::Comma);
+        assert!(!w[1].style.bold);
+    }
+
+    #[test]
+    fn words_with_code_pauses_only_after_the_code() {
+        let code = InlineStyle {
+            code: true,
+            ..InlineStyle::default()
+        };
+        let opts = NormalizeOptions::default();
+        // "a.b. x.y," with `a.b.` and `x.y` as code.
+        let text = "a.b. x.y,";
+        let w = words_with(
+            text,
+            |i| {
+                if i < 4 || (5..8).contains(&i) {
+                    code
+                } else {
+                    InlineStyle::default()
+                }
+            },
+            &opts,
+        );
+        assert_eq!(texts(&w), ["a.b.", "x.y,"]);
+        assert_eq!(w[0].pause, Pause::None, "the dot is part of the code");
+        assert_eq!(w[1].pause, Pause::Comma, "the comma follows the code");
+        assert!(w[0].style.code && w[1].style.code);
     }
 
     #[test]

@@ -1,8 +1,8 @@
 {
   "version": 18,
   "metadata": {
-    "instance_id": "4f3f4f9f-aeec-4b8b-9cf7-c88ac3c753c4",
-    "saved_at": "2026-12-01T04:41:07.592679568Z",
+    "instance_id": "e04220e0-ed0e-4ddf-9907-adb196a6e54e",
+    "saved_at": "2026-12-01T06:31:14.219047729Z",
     "writer_version": "0.13.1",
     "writer_commit": "31c784413e00e53dcedce69f3b1d89e34d6db22d"
   },
@@ -253,16 +253,15 @@
       },
       {
         "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
-        "card_number": 11,
-        "column_id": "11beafe1-86a6-47bf-a5b9-ebc89e2f83d7",
-        "completed_at": null,
-        "created_at": "2026-11-30T19:52:26.883277423Z",
-        "description": "Markdown parser, all four block policies, panel with highlighting, headings, lists and quotes. See spec.md › Block handling.",
+        "card_number": 12,
+        "column_id": "f19ac126-fdbe-4745-a184-62d86e322fd1",
+        "completed_at": "2026-12-01T06:21:23.370492118Z",
+        "created_at": "2026-11-30T19:52:26.895057773Z",
+        "description": "parse/markdown.rs with pulldown-cmark (tables and math options). Map events: fenced/indented code, tables, display math, images, headings, lists, quotes (as QuoteStart/QuoteEnd breaks), links (anchor text only), inline code. Skip front matter. insta snapshots of fixtures.",
         "due_date": null,
-        "id": "f8348dd7-fac8-42f8-9212-5f593f414d8e",
+        "id": "ee03686b-9902-4ed0-a9f6-2d8518e01d16",
         "labels": [
-          "M2",
-          "milestone"
+          "M2"
         ],
         "points": null,
         "position": 10,
@@ -270,19 +269,19 @@
         "priority": "Medium",
         "sprint_id": null,
         "sprint_logs": [],
-        "status": "Todo",
-        "title": "M2: Markdown and blocks",
-        "updated_at": "2026-11-30T19:52:26.883277423Z"
+        "status": "Done",
+        "title": "Markdown parser",
+        "updated_at": "2026-12-01T06:21:23.370492080Z"
       },
       {
         "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
-        "card_number": 12,
-        "column_id": "11beafe1-86a6-47bf-a5b9-ebc89e2f83d7",
-        "completed_at": null,
-        "created_at": "2026-11-30T19:52:26.895057773Z",
-        "description": "parse/markdown.rs with pulldown-cmark (tables and math options). Map events: fenced/indented code, tables, display math, images, headings, lists, quotes (as QuoteStart/QuoteEnd breaks), links (anchor text only), inline code. Skip front matter. insta snapshots of fixtures.",
+        "card_number": 13,
+        "column_id": "f19ac126-fdbe-4745-a184-62d86e322fd1",
+        "completed_at": "2026-12-01T06:25:14.864327567Z",
+        "created_at": "2026-11-30T19:52:26.905458654Z",
+        "description": "InBlock state. pause, timed (countdown frozen by scrolling, Space leaves), lines (per-line timing by token count), skip (600 ms placeholder). `▸ code` cue for one word interval before pause/timed blocks, configurable. Fake-clock tests for each policy.",
         "due_date": null,
-        "id": "ee03686b-9902-4ed0-a9f6-2d8518e01d16",
+        "id": "8247f043-c34c-4ddb-8a78-fee02a94cda4",
         "labels": [
           "M2"
         ],
@@ -292,19 +291,19 @@
         "priority": "Medium",
         "sprint_id": null,
         "sprint_logs": [],
-        "status": "Todo",
-        "title": "Markdown parser",
-        "updated_at": "2026-11-30T19:52:26.895057773Z"
+        "status": "Done",
+        "title": "Block policies in the player",
+        "updated_at": "2026-12-01T06:25:14.864327529Z"
       },
       {
         "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
-        "card_number": 13,
-        "column_id": "11beafe1-86a6-47bf-a5b9-ebc89e2f83d7",
-        "completed_at": null,
-        "created_at": "2026-11-30T19:52:26.905458654Z",
-        "description": "InBlock state. pause, timed (countdown frozen by scrolling, Space leaves), lines (per-line timing by token count), skip (600 ms placeholder). `▸ code` cue for one word interval before pause/timed blocks, configurable. Fake-clock tests for each policy.",
+        "card_number": 14,
+        "column_id": "f19ac126-fdbe-4745-a184-62d86e322fd1",
+        "completed_at": "2026-12-01T06:27:45.415645509Z",
+        "created_at": "2026-11-30T19:52:26.914844764Z",
+        "description": "ui/panel.rs. Centred bordered panel with a title bar (`code · rust · 14 lines`), syntect highlighting, j/k/↑/↓ vertical and h/l horizontal scroll, no wrapping, scrollbar when needed. Tables with column alignment; math as raw TeX. TestBackend tests.",
         "due_date": null,
-        "id": "8247f043-c34c-4ddb-8a78-fee02a94cda4",
+        "id": "8ddecffa-224f-4038-8c65-bbe85ced9df1",
         "labels": [
           "M2"
         ],
@@ -314,19 +313,19 @@
         "priority": "Medium",
         "sprint_id": null,
         "sprint_logs": [],
-        "status": "Todo",
-        "title": "Block policies in the player",
-        "updated_at": "2026-11-30T19:52:26.905458654Z"
+        "status": "Done",
+        "title": "Block panel",
+        "updated_at": "2026-12-01T06:27:45.415645471Z"
       },
       {
         "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
-        "card_number": 14,
-        "column_id": "11beafe1-86a6-47bf-a5b9-ebc89e2f83d7",
-        "completed_at": null,
-        "created_at": "2026-11-30T19:52:26.914844764Z",
-        "description": "ui/panel.rs. Centred bordered panel with a title bar (`code · rust · 14 lines`), syntect highlighting, j/k/↑/↓ vertical and h/l horizontal scroll, no wrapping, scrollbar when needed. Tables with column alignment; math as raw TeX. TestBackend tests.",
+        "card_number": 15,
+        "column_id": "f19ac126-fdbe-4745-a184-62d86e322fd1",
+        "completed_at": "2026-12-01T06:28:43.272058882Z",
+        "created_at": "2026-11-30T19:52:26.923730114Z",
+        "description": "Headings bold in the accent colour, held 2×. `•` cue before list items. `▌` marker per quote nesting level. Links underlined, inline code in the code colour.",
         "due_date": null,
-        "id": "8ddecffa-224f-4038-8c65-bbe85ced9df1",
+        "id": "742af008-8f64-456a-ab17-4972eca8cc04",
         "labels": [
           "M2"
         ],
@@ -336,19 +335,19 @@
         "priority": "Medium",
         "sprint_id": null,
         "sprint_logs": [],
-        "status": "Todo",
-        "title": "Block panel",
-        "updated_at": "2026-11-30T19:52:26.914844764Z"
+        "status": "Done",
+        "title": "Headings, list cues and quote markers in the reader",
+        "updated_at": "2026-12-01T06:28:43.272058844Z"
       },
       {
         "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
-        "card_number": 15,
-        "column_id": "11beafe1-86a6-47bf-a5b9-ebc89e2f83d7",
-        "completed_at": null,
-        "created_at": "2026-11-30T19:52:26.923730114Z",
-        "description": "Headings bold in the accent colour, held 2×. `•` cue before list items. `▌` marker per quote nesting level. Links underlined, inline code in the code colour.",
+        "card_number": 16,
+        "column_id": "f19ac126-fdbe-4745-a184-62d86e322fd1",
+        "completed_at": "2026-12-01T06:30:27.287605363Z",
+        "created_at": "2026-11-30T19:52:26.932673950Z",
+        "description": "`b` cycles the current block type's policy for the session. `e` expands the most recently skipped block until the next block is reached. --code/--tables/--math/--images flags.",
         "due_date": null,
-        "id": "742af008-8f64-456a-ab17-4972eca8cc04",
+        "id": "50a62e41-b614-4b2f-b1ed-d9243bab8a1d",
         "labels": [
           "M2"
         ],
@@ -358,19 +357,19 @@
         "priority": "Medium",
         "sprint_id": null,
         "sprint_logs": [],
-        "status": "Todo",
-        "title": "Headings, list cues and quote markers in the reader",
-        "updated_at": "2026-11-30T19:52:26.923730114Z"
+        "status": "Done",
+        "title": "Policy switching: b, e and CLI flags",
+        "updated_at": "2026-12-01T06:30:27.287605327Z"
       },
       {
         "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
-        "card_number": 16,
-        "column_id": "11beafe1-86a6-47bf-a5b9-ebc89e2f83d7",
-        "completed_at": null,
-        "created_at": "2026-11-30T19:52:26.932673950Z",
-        "description": "`b` cycles the current block type's policy for the session. `e` expands the most recently skipped block until the next block is reached. --code/--tables/--math/--images flags.",
+        "card_number": 17,
+        "column_id": "f19ac126-fdbe-4745-a184-62d86e322fd1",
+        "completed_at": "2026-12-01T06:31:14.209594146Z",
+        "created_at": "2026-11-30T19:52:26.943097589Z",
+        "description": "Markdown fixture with a tall, wide fenced code block. Playback pauses on it, it is highlighted, it scrolls both ways, and indentation is intact.",
         "due_date": null,
-        "id": "50a62e41-b614-4b2f-b1ed-d9243bab8a1d",
+        "id": "a333df58-e8dd-494b-9f29-83ded1e5ef03",
         "labels": [
           "M2"
         ],
@@ -380,21 +379,22 @@
         "priority": "Medium",
         "sprint_id": null,
         "sprint_logs": [],
-        "status": "Todo",
-        "title": "Policy switching: b, e and CLI flags",
-        "updated_at": "2026-11-30T19:52:26.932673950Z"
+        "status": "Done",
+        "title": "Acceptance test: fenced code block pauses, highlighted and scrollable",
+        "updated_at": "2026-12-01T06:31:14.209594057Z"
       },
       {
         "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
-        "card_number": 17,
-        "column_id": "11beafe1-86a6-47bf-a5b9-ebc89e2f83d7",
-        "completed_at": null,
-        "created_at": "2026-11-30T19:52:26.943097589Z",
-        "description": "Markdown fixture with a tall, wide fenced code block. Playback pauses on it, it is highlighted, it scrolls both ways, and indentation is intact.",
+        "card_number": 11,
+        "column_id": "f19ac126-fdbe-4745-a184-62d86e322fd1",
+        "completed_at": "2026-12-01T06:31:14.218966648Z",
+        "created_at": "2026-11-30T19:52:26.883277423Z",
+        "description": "Markdown parser, all four block policies, panel with highlighting, headings, lists and quotes. See spec.md › Block handling.",
         "due_date": null,
-        "id": "a333df58-e8dd-494b-9f29-83ded1e5ef03",
+        "id": "f8348dd7-fac8-42f8-9212-5f593f414d8e",
         "labels": [
-          "M2"
+          "M2",
+          "milestone"
         ],
         "points": null,
         "position": 16,
@@ -402,9 +402,9 @@
         "priority": "Medium",
         "sprint_id": null,
         "sprint_logs": [],
-        "status": "Todo",
-        "title": "Acceptance test: fenced code block pauses, highlighted and scrollable",
-        "updated_at": "2026-11-30T19:52:26.943097589Z"
+        "status": "Done",
+        "title": "M2: Markdown and blocks",
+        "updated_at": "2026-12-01T06:31:14.218966604Z"
       },
       {
         "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",

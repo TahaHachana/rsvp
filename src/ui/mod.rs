@@ -6,12 +6,14 @@ pub mod panel;
 pub mod reader;
 
 use ratatui::layout::{Alignment, Rect};
-use ratatui::style::Color;
+use std::time::{Duration, Instant};
+
+use ratatui::style::{Color, Style};
 use ratatui::widgets::{Paragraph, Wrap};
 use ratatui::Frame;
 
 use crate::model::Block;
-use crate::player::Player;
+use crate::player::{Player, View};
 
 /// Smallest terminal the reader draws in (spec › Layout). Smaller sizes
 /// show a resize message instead.
@@ -39,14 +41,69 @@ impl Default for Theme {
     }
 }
 
+/// How long a status message stays on screen.
+pub const FLASH: Duration = Duration::from_millis(1500);
+
+/// View state that is not playback: panel scroll and prepared lines, and a
+/// short status message.
+#[derive(Debug, Default)]
+pub struct UiState {
+    pub panel: panel::PanelState,
+    flash: Option<(String, Instant)>,
+}
+
+impl UiState {
+    /// Shows `message` on the bottom row for [`FLASH`].
+    pub fn flash(&mut self, message: impl Into<String>, now: Instant) {
+        self.flash = Some((message.into(), now + FLASH));
+    }
+
+    /// The status message, if it has not expired at `now`.
+    pub fn message(&self, now: Instant) -> Option<&str> {
+        self.flash
+            .as_ref()
+            .filter(|(_, until)| now < *until)
+            .map(|(m, _)| m.as_str())
+    }
+
+    /// When the screen must next be redrawn for the message to disappear.
+    pub fn next_deadline(&self, now: Instant) -> Option<Instant> {
+        self.flash
+            .as_ref()
+            .map(|(_, until)| *until)
+            .filter(|t| *t > now)
+    }
+}
+
 /// Draws the whole screen for the player's current state.
-pub fn render(frame: &mut Frame, player: &Player, theme: &Theme) {
+pub fn render(frame: &mut Frame, player: &Player, ui: &mut UiState, theme: &Theme) {
     let area = frame.area();
     if area.width < MIN_WIDTH || area.height < MIN_HEIGHT {
         frame.render_widget(too_small(area), middle(area));
         return;
     }
-    frame.render_widget(reader::Reader::new(player.current(), theme), area);
+    match player.view() {
+        View::Panel(block) => {
+            ui.panel.open(player.position(), block, theme);
+            panel::render(block, area, frame.buffer_mut(), &mut ui.panel, theme);
+        }
+        view => {
+            ui.panel.close();
+            let reader = reader::Reader::new(view, theme).quote(player.quote_depth());
+            frame.render_widget(reader, area);
+        }
+    }
+    if let Some(message) = ui.message(Instant::now()) {
+        let row = Rect {
+            y: area.bottom() - 1,
+            height: 1,
+            ..area
+        };
+        let text = Paragraph::new(message.to_owned())
+            .alignment(Alignment::Center)
+            .style(Style::default().fg(theme.dim));
+        frame.render_widget(text, row);
+    }
 }
 
 fn too_small(area: Rect) -> Paragraph<'static> {
@@ -93,6 +150,7 @@ pub fn block_label(block: &Block) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::blocks::BlockSettings;
     use crate::model::{Document, Format, SourceMeta};
     use crate::normalize::NormalizeOptions;
     use crate::timing::Timing;
@@ -102,7 +160,7 @@ mod tests {
     fn player(text: &str) -> Player {
         let units = crate::parse::text::units(text, &NormalizeOptions::default());
         let doc = Document::new(units, SourceMeta::new(None, Format::Text, b""));
-        Player::new(doc, Timing::default(), 300)
+        Player::new(doc, Timing::default(), BlockSettings::default(), 300)
     }
 
     fn screen(terminal: &Terminal<TestBackend>) -> String {
@@ -124,7 +182,8 @@ mod tests {
         for w in 0..=90 {
             for h in 0..=14 {
                 let mut t = Terminal::new(TestBackend::new(w, h)).unwrap();
-                t.draw(|f| render(f, &p, &theme)).unwrap();
+                t.draw(|f| render(f, &p, &mut UiState::default(), &theme))
+                    .unwrap();
             }
         }
     }
@@ -144,7 +203,8 @@ mod tests {
             (41, 50),
         ] {
             t.backend_mut().resize(w, h);
-            t.draw(|f| render(f, &p, &theme)).unwrap();
+            t.draw(|f| render(f, &p, &mut UiState::default(), &theme))
+                .unwrap();
         }
     }
 
@@ -152,14 +212,48 @@ mod tests {
     fn small_terminal_shows_resize_message() {
         let p = player("Hello");
         let mut t = Terminal::new(TestBackend::new(39, 10)).unwrap();
-        t.draw(|f| render(f, &p, &Theme::default())).unwrap();
+        t.draw(|f| render(f, &p, &mut UiState::default(), &Theme::default()))
+            .unwrap();
         let text = screen(&t);
         assert!(text.contains("too small"), "{text}");
         assert!(!text.contains("Hello"));
 
         let mut t = Terminal::new(TestBackend::new(40, 10)).unwrap();
-        t.draw(|f| render(f, &p, &Theme::default())).unwrap();
+        t.draw(|f| render(f, &p, &mut UiState::default(), &Theme::default()))
+            .unwrap();
         assert!(screen(&t).contains("Hello"));
+    }
+
+    #[test]
+    fn markdown_quotes_get_markers_on_screen() {
+        let units = crate::parse::markdown::units("> > Deep thought", &NormalizeOptions::default());
+        let doc = Document::new(units, SourceMeta::new(None, Format::Markdown, b""));
+        let p = Player::new(doc, Timing::default(), BlockSettings::default(), 300);
+        let mut t = Terminal::new(TestBackend::new(80, 24)).unwrap();
+        t.draw(|f| render(f, &p, &mut UiState::default(), &Theme::default()))
+            .unwrap();
+        let buf = t.backend().buffer();
+        assert_eq!(buf[(1, 12)].symbol(), "▌");
+        assert_eq!(buf[(3, 12)].symbol(), "▌");
+        assert!(screen(&t).contains("Deep"));
+    }
+
+    #[test]
+    fn flash_message_shows_on_the_bottom_row_until_it_expires() {
+        let p = player("Hello");
+        let mut ui = UiState::default();
+        let now = Instant::now();
+        ui.flash("code: timed", now);
+        assert_eq!(ui.message(now), Some("code: timed"));
+        assert_eq!(ui.next_deadline(now), Some(now + FLASH));
+        assert_eq!(ui.message(now + FLASH), None);
+        assert_eq!(ui.next_deadline(now + FLASH), None);
+
+        let mut t = Terminal::new(TestBackend::new(80, 24)).unwrap();
+        t.draw(|f| render(f, &p, &mut ui, &Theme::default()))
+            .unwrap();
+        let last = screen(&t).lines().last().unwrap().trim().to_owned();
+        assert_eq!(last, "code: timed");
     }
 
     #[test]

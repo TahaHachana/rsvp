@@ -96,8 +96,20 @@ The format comes from the file extension (case-insensitive: `.txt`/`.text`, `.md
 | Format | Crate | Structure detection |
 | --- | --- | --- |
 | Plain text (`.txt`, stdin) | none | Blank line = paragraph break. A run of 2+ lines indented 4+ columns (tabs advance to the next multiple of 4) = `Block::Code`; blank lines inside the run belong to it, as in Markdown. Code lines have tabs expanded and their common indentation removed. A single indented line is prose. |
-| Markdown (`.md`) | `pulldown-cmark` (with tables and math options) | Map events directly: fenced/indented code, tables, display math, images, headings, lists, quotes. Front matter is skipped. |
+| Markdown (`.md`) | `pulldown-cmark` (with tables, math and strikethrough options) | Map events directly: fenced/indented code, tables, display math, images, headings, lists, quotes. Details below. |
 | PDF (`.pdf`) | `mupdf` bindings (fallback: `pdfium-render`) | Heuristics on text spans, below. |
+
+### Markdown mapping
+
+- A paragraph is tokenized as a whole, and each word takes the style at its first letter. Punctuation after styled text stays on its word, so `**bold**,` is one bold word with a comma pause.
+- Inline code (`` `x` ``) and inline math (`$x$`) are words in the code style, shown as written. Their pause comes only from punctuation after the code: `` `foo`, `` pauses for the comma, `` `a.b.` `` does not pause.
+- Links keep only their anchor text. Strikethrough, superscript and subscript text is shown plain.
+- Headings keep their text only, with inline markup removed. Empty headings are dropped.
+- A fenced code block's language is the first word of its info string (` ```rust title ` gives `rust`).
+- Table cells keep their text only. Display math (`$$…$$`) and images become blocks even inside a paragraph, which splits the paragraph around them.
+- A top-level list starts a new paragraph; a nested list does not, since each item already has its `•` cue. Paragraphs inside loose list items add no extra breaks.
+- A thematic break (`---`) is `Break(Section)`, replacing the paragraph break before it. Paragraph and section breaks look past quote markers, so content after a quote still gets its break.
+- Front matter (YAML `---` or TOML `+++`), raw HTML, HTML comments and footnote references are dropped. Task-list markers stay as text (`[ ]`, `[x]`).
 
 ### PDF heuristics
 
@@ -120,23 +132,25 @@ Code is not read in a straight line, so it is never played word by word. Every b
 | --- | --- | --- |
 | `pause` | Playback stops. The block appears in a centred, bordered panel (code is syntax-highlighted with `syntect`). Space resumes. | Code, tables, math |
 | `timed` | Same panel, but it moves on by itself after `base_ms + per_line_ms × lines + per_token_ms × tokens`. Scrolling freezes the countdown, and the panel then behaves like `pause`. Space leaves the block at any time. Other keys keep their usual meaning and don't touch the countdown. | none |
-| `lines` | One line at a time, centred as a block, indentation kept. Time per line scales with its token count. | none |
-| `skip` | Shows a placeholder such as `⟨code · rust · 14 lines⟩` for 600 ms. `e` expands the most recently skipped block into `pause` mode, both during the placeholder and afterwards until playback reaches the next block. | Images |
+| `lines` | One line at a time, centred as a block (by its widest line) so indentation lines up. Each line shows for one word interval per whitespace token, half an interval if blank, with the speed ramp applied. An empty block is passed over. | none |
+| `skip` | Shows a placeholder such as `⟨code · rust · 14 lines⟩` for 600 ms, whatever the WPM. `e` expands the most recently skipped block into `pause` mode, both during the placeholder and afterwards until playback reaches the next block. Leaving the expanded block resumes right after it. | Images |
 
 ### Panel details
 
-- The panel shows a title bar with the block kind, language and line count, e.g. `code · rust · 14 lines`.
-- Blocks taller than the terminal scroll with `j`/`k` or `↑`/`↓`. A scrollbar appears when needed.
-- Wide lines scroll horizontally with `h`/`l`. They are not wrapped, because wrapping breaks code.
-- Tables render with column alignment. Math shows the raw TeX in v1.
-- Before a `pause` or `timed` block, the word display shows a short cue (`▸ code`) for one word interval so the stop doesn't jar. This can be turned off.
+- The panel is centred and sized to its content, up to the full screen. Its top border shows the block kind, language and line count on the left (e.g. `code · rust · 14 lines`) and a `Space ▸` hint on the right.
+- Blocks taller than the terminal scroll with `j`/`k` or `↑`/`↓`, one line per press. A scrollbar appears on the right border when needed. Scrolling past either end is clamped, and each newly opened block starts at the top.
+- Wide lines scroll horizontally with `h`/`l`, four columns per press, with a scrollbar on the bottom border when needed. They are not wrapped, because wrapping breaks code. Tabs are expanded to 4-column stops; a wide character cut by an edge shows as spaces so columns stay aligned.
+- Code with a known language (matched by syntect's token lookup, e.g. `rust`, `rs`, `py`) is highlighted with the `base16-ocean.dark` theme, foreground colours only, so the terminal background shows through. Code without a language, or with an unknown one, is plain. Syntaxes load once, on the first highlighted block.
+- Tables render with column alignment: cells padded to their column's display width, two spaces between columns, and a `─` rule under the header. `lines` mode uses the same text. Math shows the raw TeX in v1.
+- Before a `pause` or `timed` block, the word display shows a short cue (`▸ code`) for one word interval so the stop doesn't jar. The `▸` sits on the pivot column. This can be turned off (`block_cue = false`).
+- Leaving a block with Space restarts the speed ramp, like any resume. A `timed` block that closes by itself does not: playback never stopped.
 
 ### Inline elements
 
 - Inline code: shown as a word in the code colour.
 - Links: only the anchor text is shown, underlined.
 - List items: a `•` cue at the pivot column and a short pause before each item.
-- Quotes: words between `QuoteStart` and `QuoteEnd` show a `▌` marker to the left of the reading line, one per nesting level.
+- Quotes: everything shown between `QuoteStart` and `QuoteEnd` (words, headings, cues, block lines) has a dim `▌` marker per nesting level at the left edge of the reading line: two columns apart, three rows tall, and never reaching the pivot column.
 - Headings: shown as their own unit, centred, bold and in the accent colour, held for 2× the normal interval. A heading wider than the line ends in `…`.
 
 ## Playback engine
@@ -212,8 +226,8 @@ The word is split into grapheme clusters, and the "letters" are its alphanumeric
 | `{` / `}` | Previous / next heading |
 | `g` + digits + `Enter` | Jump to a percentage |
 | `p` | Peek at the current paragraph |
-| `e` | Expand a skipped block |
-| `b` | Cycle the current block's policy for this session |
+| `e` | Expand the most recently skipped block (see `skip`) |
+| `b` | On a block, switch its type to the next policy (pause → timed → lines → skip) for this session. The block restarts under the new policy at once, without the cue, and playback resumes if paused |
 | `j` / `k`, `h` / `l` | Scroll inside a block panel |
 | `f` | Focus mode |
 | `?` | Help overlay |
@@ -221,6 +235,8 @@ The word is split into grapheme clusters, and the "letters" are its alphanumeric
 | `q` / `Ctrl+C` | Quit from any state (saves position) |
 
 Keys depend on state: in `InBlock`, `↑`/`↓` scroll the panel, and `+`/`-` are the only WPM keys.
+
+`b` and `e` confirm what they did, or say why they did nothing, in a dim message on the bottom row for 1.5 s (e.g. `code: timed`, `no skipped block to expand`). The bottom bar (M3) will take over this role.
 
 ### CLI
 
@@ -304,6 +320,7 @@ src/
   model.rs         # Unit, Word, Block, Document
   normalize.rs     # tokenizing, ORP, pauses, index
   timing.rs        # display time per unit, ramp
+  blocks.rs        # block policies, timed/lines timing, block text
   parse/{mod,text,markdown,pdf}.rs
   player.rs        # state machine + clock, no terminal code
   ui/{mod,reader,panel,bars,help}.rs
