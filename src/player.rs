@@ -405,6 +405,23 @@ impl Player {
         timing::base(self.wpm).mul_f64(factor)
     }
 
+    /// Estimated reading time from the current unit to the end of its
+    /// chapter, like [`Player::time_left`]. `None` outside any chapter.
+    pub fn chapter_time_left(&self) -> Option<Duration> {
+        self.chapter()?;
+        let toc = &self.doc.toc;
+        let end = self
+            .doc
+            .chapter_indices()
+            .into_iter()
+            .map(|i| toc[i].unit)
+            .find(|&unit| unit > self.pos)
+            .unwrap_or(self.doc.units.len());
+        let at = |i: usize| self.remaining.get(i).copied().unwrap_or(0.0);
+        let factor = (at(self.pos) - at(end)).max(0.0);
+        Some(timing::base(self.wpm).mul_f64(factor))
+    }
+
     /// Titles of the table-of-contents sections the current unit is in,
     /// outermost first: the last entry of each level above, dropping deeper
     /// ones whenever a shallower entry starts a new section.
@@ -1395,6 +1412,34 @@ mod tests {
         // Seeking back from the end shows real progress again.
         p.seek(Seek::Word, false, t0);
         assert!(p.percent() < 100);
+    }
+
+    #[test]
+    fn chapter_time_left_runs_to_the_next_chapter() {
+        let t0 = Instant::now();
+        // Chapter A: heading + 2 words; chapter B: heading + 1 word.
+        let units = vec![
+            Unit::Heading {
+                level: 1,
+                text: "A".into(),
+            },
+            word("aaaa"),
+            word("bbbb"),
+            Unit::Heading {
+                level: 1,
+                text: "B".into(),
+            },
+            word("cccc"),
+        ];
+        let mut p = player(units);
+        // From the first word of A: 2 words × 200 ms.
+        p.jump_to(1, t0);
+        assert_eq!(p.chapter_time_left(), Some(ms(400)));
+        // In B: heading excluded once past it; one word left.
+        p.jump_to(4, t0);
+        assert_eq!(p.chapter_time_left(), Some(ms(200)));
+        // No chapters at all.
+        assert_eq!(player(vec![word("aaaa")]).chapter_time_left(), None);
     }
 
     #[test]

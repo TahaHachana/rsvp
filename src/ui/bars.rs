@@ -20,6 +20,9 @@ use crate::player::{Player, State};
 const PATH_SEPARATOR: &str = " › ";
 const FILLED: &str = "━";
 const EMPTY: &str = "─";
+/// The progress bar keeps at least this many columns before optional stats
+/// are dropped.
+const MIN_BAR: usize = 10;
 
 /// Draws the top bar: `file · heading › path`, cut from the left of the
 /// path if it does not fit.
@@ -37,12 +40,17 @@ pub fn render_top(player: &Player, area: Rect, buf: &mut Buffer, theme: &Theme) 
         .map_or_else(|| "stdin".to_owned(), |n| n.to_string_lossy().into_owned());
     let path = player.section_path().join(PATH_SEPARATOR);
     let width = usize::from(area.width);
+    // Which chapter, when there is more than one.
+    let position = match player.chapter() {
+        Some(ch) if ch.total > 1 => format!("  ({}/{})", ch.number, ch.total),
+        _ => String::new(),
+    };
     let text = if path.is_empty() {
         format!(" {file}")
     } else {
         let head = format!(" {file} · ");
-        let room = width.saturating_sub(head.width() + 1);
-        format!("{head}{}", fit_left(&path, room))
+        let room = width.saturating_sub(head.width() + position.width() + 1);
+        format!("{head}{}{position}", fit_left(&path, room))
     };
     buf.set_stringn(area.x, area.y, &text, width, Style::default().fg(theme.dim));
 }
@@ -62,13 +70,32 @@ pub fn render_bottom(
     }
     let dim = Style::default().fg(theme.dim);
     let state = format!(" {} ", state_label(player));
-    let stats = format!(
-        " {}% · {} wpm · {} ",
+    let width = usize::from(area.width);
+    let total = format!(
+        " {}% · {} wpm · {} left ",
         player.percent(),
         player.wpm(),
         format_duration(player.time_left())
     );
-    let width = usize::from(area.width);
+    // Time left in the chapter, unless that would squeeze the bar below
+    // MIN_BAR columns.
+    let stats = match player.chapter_time_left() {
+        Some(chapter) => {
+            let full = format!(
+                " {}% · {} wpm · {} in chapter · {} left ",
+                player.percent(),
+                player.wpm(),
+                format_duration(chapter),
+                format_duration(player.time_left())
+            );
+            if width >= state.width() + full.width() + MIN_BAR {
+                full
+            } else {
+                total
+            }
+        }
+        None => total,
+    };
     let middle = width.saturating_sub(state.width() + stats.width());
 
     let mut x = area.x;
@@ -247,18 +274,66 @@ mod tests {
         let buf = bottom(&p, None, 60);
         let text = row(&buf);
         assert!(text.starts_with(" ‖ "), "{text}");
-        assert!(text.ends_with("0% · 300 wpm · 20s"), "{text}");
+        assert!(text.ends_with("0% · 300 wpm · 20s left"), "{text}");
 
         p.jump_to(50, Instant::now());
         p.play(Instant::now());
         let buf = bottom(&p, None, 60);
         let text = row(&buf);
         assert!(text.starts_with(" ▶ "), "{text}");
-        assert!(text.contains("50% · 300 wpm · 10s"), "{text}");
+        assert!(text.contains("50% · 300 wpm · 10s left"), "{text}");
         // Half the bar is filled.
         let filled = text.matches(FILLED).count();
         let empty = text.matches(EMPTY).count();
         assert!(filled.abs_diff(empty) <= 1, "{filled} vs {empty}");
+    }
+
+    /// Chapter A (heading + 20 words), chapter B (heading + 10 words).
+    fn two_chapters() -> Player {
+        let md = format!(
+            "# A\n\n{}\n\n# B\n\n{}",
+            "word ".repeat(20),
+            "word ".repeat(10)
+        );
+        md_player(&md, Some("/books/b.md"))
+    }
+
+    #[test]
+    fn top_bar_shows_the_chapter_position() {
+        let mut p = two_chapters();
+        assert_eq!(top(&p, 80), " b.md · A  (1/2)");
+        let b = p.document().toc[1].unit;
+        p.jump_to(b + 1, Instant::now());
+        assert_eq!(top(&p, 80), " b.md · B  (2/2)");
+        // One chapter: no position.
+        assert_eq!(
+            top(&md_player("# Only\n\ntext", Some("o.md")), 80),
+            " o.md · Only"
+        );
+        // Narrow (40 is the app's minimum width): the path is cut from
+        // the left, the position kept.
+        let md = format!(
+            "# A very long first chapter title\n\n{}\n\n# B\n\nx",
+            "w ".repeat(5)
+        );
+        let p = md_player(&md, Some("b.md"));
+        let text = top(&p, 40);
+        assert!(text.ends_with("chapter title  (1/2)"), "{text}");
+        assert!(text.contains('…') && text.width() <= 40, "{text}");
+    }
+
+    #[test]
+    fn bottom_bar_adds_chapter_time_and_drops_it_when_narrow() {
+        let mut p = two_chapters();
+        p.jump_to(1, Instant::now());
+        // 20 words × 200 ms in A; 30 words and B's heading (2 × 200 ms) in all.
+        let text = row(&bottom(&p, None, 80));
+        assert!(
+            text.ends_with("· 300 wpm · 4s in chapter · 6s left"),
+            "{text}"
+        );
+        let text = row(&bottom(&p, None, 50));
+        assert!(text.ends_with("· 300 wpm · 6s left"), "narrow: {text}");
     }
 
     #[test]

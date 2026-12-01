@@ -2,7 +2,7 @@
   "version": 18,
   "metadata": {
     "instance_id": "1a84e620-4c2b-4972-a2c7-6f33852a3bd8",
-    "saved_at": "2026-12-01T15:48:14.049685498Z",
+    "saved_at": "2026-12-01T15:49:08.577417996Z",
     "writer_version": "0.13.1",
     "writer_commit": "31c784413e00e53dcedce69f3b1d89e34d6db22d"
   },
@@ -118,28 +118,6 @@
         "status": "Done",
         "title": "Normalizer: tokenizing, ORP, pause detection",
         "updated_at": "2026-11-30T20:01:07.649736109Z"
-      },
-      {
-        "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
-        "card_number": 39,
-        "column_id": "11beafe1-86a6-47bf-a5b9-ebc89e2f83d7",
-        "completed_at": null,
-        "created_at": "2026-12-01T15:45:11.369145740Z",
-        "description": "Top bar: section path from the TOC plus (n/total) chapters. Bottom bar: \"42% · 300 wpm · 6m in chapter · 2h 10m left\", chapter part dropped first when narrow. Player::chapter_time_left from the remaining suffix sums.",
-        "due_date": null,
-        "id": "c5ba732c-0e6c-4a48-9f38-df3286d90b55",
-        "labels": [
-          "M6"
-        ],
-        "points": null,
-        "position": 2,
-        "prefix": "RSVP",
-        "priority": "Medium",
-        "sprint_id": null,
-        "sprint_logs": [],
-        "status": "Todo",
-        "title": "Section-aware bars and chapter time left",
-        "updated_at": "2026-12-01T15:45:11.369145740Z"
       },
       {
         "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
@@ -959,6 +937,28 @@
         "status": "Done",
         "title": "PDF bookmarks as the TOC, book.pdf fixture",
         "updated_at": "2026-12-01T15:48:14.049581158Z"
+      },
+      {
+        "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
+        "card_number": 39,
+        "column_id": "f19ac126-fdbe-4745-a184-62d86e322fd1",
+        "completed_at": "2026-12-01T15:49:08.577315561Z",
+        "created_at": "2026-12-01T15:45:11.369145740Z",
+        "description": "Top bar: section path from the TOC plus (n/total) chapters. Bottom bar: \"42% · 300 wpm · 6m in chapter · 2h 10m left\", chapter part dropped first when narrow. Player::chapter_time_left from the remaining suffix sums.",
+        "due_date": null,
+        "id": "c5ba732c-0e6c-4a48-9f38-df3286d90b55",
+        "labels": [
+          "M6"
+        ],
+        "points": null,
+        "position": 37,
+        "prefix": "RSVP",
+        "priority": "Medium",
+        "sprint_id": null,
+        "sprint_logs": [],
+        "status": "Done",
+        "title": "Section-aware bars and chapter time left",
+        "updated_at": "2026-12-01T15:49:08.577315524Z"
       }
     ],
     "columns": [
