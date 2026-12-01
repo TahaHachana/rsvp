@@ -255,7 +255,12 @@ If `FILE` is `-` or absent and stdin is piped, read stdin as plain text. Keys ar
 
 ### Config
 
-TOML at `$XDG_CONFIG_HOME/rsvp/config.toml`. CLI flags win over config.
+TOML at `$XDG_CONFIG_HOME/rsvp/config.toml`, or the file given with `--config PATH`. CLI flags win over config.
+
+- Every key is optional and defaults to the value shown below. A missing default file means all defaults; a missing `--config` file is an error.
+- Unknown keys are errors (so `wmp = 400` is caught), as are wrong types, unknown policies and colours, `wpm` outside 50–2000, and negative timing factors. Errors name the file and, for TOML problems, the line.
+- `ramp_words` and `block_cue` are top-level keys even though they belong to timing and blocks.
+- Colours are names (`red`, `light-blue`, `dark-gray`), `#rrggbb`, or 0–255 palette indexes.
 
 ```toml
 wpm = 300
@@ -286,7 +291,9 @@ per_line_ms = 400
 per_token_ms = 40
 
 [theme]
-accent = "red"
+accent = "red"         # pivot letter, headings, cues
+code = "cyan"          # inline code, math
+dim = "dark-gray"      # guides, bars, placeholders
 ```
 
 ### Resume state

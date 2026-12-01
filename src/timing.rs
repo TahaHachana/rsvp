@@ -9,11 +9,15 @@
 
 use std::time::Duration;
 
+use serde::Deserialize;
+
 use crate::model::{BreakKind, Pause, Unit, Word};
 use crate::normalize::letter_count;
 
-/// Timing factors. Defaults follow the spec; config overrides them.
-#[derive(Debug, Clone, PartialEq)]
+/// Timing factors. Defaults follow the spec; the `[timing]` config table
+/// overrides them (`ramp_words` is a top-level key).
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
 pub struct Timing {
     /// Length factor for words of 1–3 letters.
     pub short_word: f64,
@@ -31,6 +35,7 @@ pub struct Timing {
     /// Multiplier on `base` for the `•` cue before a list item.
     pub list_item: f64,
     /// Words over which speed ramps from 0.5× to 1.0× after a resume.
+    #[serde(skip)]
     pub ramp_words: usize,
 }
 

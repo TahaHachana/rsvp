@@ -7,12 +7,10 @@ use anyhow::{bail, Context};
 use clap::{Parser, ValueEnum};
 
 use rsvp::blocks::{BlockSettings, Policy};
+use rsvp::config::Config;
 use rsvp::model::{BlockKind, Format};
-use rsvp::normalize::NormalizeOptions;
 use rsvp::parse::{self, Input};
 use rsvp::player::Player;
-use rsvp::timing::Timing;
-use rsvp::ui::Theme;
 
 /// Speed-read a document one word at a time.
 #[derive(Debug, Parser)]
@@ -21,9 +19,13 @@ struct Cli {
     /// File to read. `-`, or no file with piped input, reads stdin as plain text.
     file: Option<PathBuf>,
 
-    /// Words per minute.
-    #[arg(long, default_value_t = 300)]
-    wpm: u32,
+    /// Words per minute [default: 300, or `wpm` in the config].
+    #[arg(long, value_parser = clap::value_parser!(u32).range(50..=2000))]
+    wpm: Option<u32>,
+
+    /// Config file [default: $XDG_CONFIG_HOME/rsvp/config.toml].
+    #[arg(long, value_name = "PATH")]
+    config: Option<PathBuf>,
 
     /// Start this far into the document, in percent (0–100).
     #[arg(long, value_name = "PERCENT", value_parser = clap::value_parser!(u8).range(0..=100))]
@@ -75,9 +77,9 @@ impl From<CliPolicy> for Policy {
 }
 
 impl Cli {
-    /// Block settings: defaults, overridden by any policy flags.
-    fn block_settings(&self) -> BlockSettings {
-        let mut blocks = BlockSettings::default();
+    /// Block settings from the config, overridden by any policy flags.
+    fn block_settings(&self, config: &Config) -> BlockSettings {
+        let mut blocks = config.block_settings();
         for (kind, flag) in [
             (BlockKind::Code, self.code),
             (BlockKind::Table, self.tables),
@@ -122,25 +124,27 @@ fn resolve_input(file: Option<PathBuf>, stdin_is_terminal: bool) -> anyhow::Resu
 
 fn main() -> anyhow::Result<()> {
     let cli = Cli::parse();
-    let blocks = cli.block_settings();
+    let config = Config::load(cli.config.as_deref())?;
+    let blocks = cli.block_settings(&config);
+    let wpm = cli.wpm.unwrap_or(config.wpm);
     let input = resolve_input(cli.file, std::io::stdin().is_terminal())?;
     let doc = parse::load(
         &input,
         cli.format.map(Format::from),
-        &NormalizeOptions::default(),
+        &config.normalize_options(),
     )
     .with_context(|| match &input {
         Input::File(path) => format!("could not open {}", path.display()),
         Input::Stdin => "could not read stdin".to_owned(),
     })?;
-    let mut player = Player::new(doc, Timing::default(), blocks, cli.wpm);
+    let mut player = Player::new(doc, config.timing(), blocks, wpm);
     if let Some(percent) = cli.from {
         player.jump_to_percent(percent, std::time::Instant::now());
     }
 
     // `init` also installs a panic hook that restores the terminal first.
     let mut terminal = ratatui::try_init().context("could not set up the terminal")?;
-    let result = rsvp::app::run(&mut terminal, &mut player, &Theme::default());
+    let result = rsvp::app::run(&mut terminal, &mut player, &config.theme());
     ratatui::restore();
     result.context("terminal error")
 }
@@ -154,20 +158,23 @@ mod tests {
         let cli =
             Cli::try_parse_from(["rsvp", "book.md", "--wpm", "450", "--format", "txt"]).unwrap();
         assert_eq!(cli.file, Some(PathBuf::from("book.md")));
-        assert_eq!(cli.wpm, 450);
+        assert_eq!(cli.wpm, Some(450));
         assert_eq!(cli.format, Some(CliFormat::Txt));
 
         let cli = Cli::try_parse_from(["rsvp"]).unwrap();
-        assert_eq!((cli.file, cli.wpm, cli.format), (None, 300, None));
+        assert_eq!((cli.file, cli.wpm, cli.format), (None, None, None));
 
         assert!(Cli::try_parse_from(["rsvp", "--format", "epub"]).is_err());
+        assert!(Cli::try_parse_from(["rsvp", "--wpm", "10"]).is_err());
+        let cli = Cli::try_parse_from(["rsvp", "--config", "my.toml"]).unwrap();
+        assert_eq!(cli.config, Some(PathBuf::from("my.toml")));
     }
 
     #[test]
     fn policy_flags_override_defaults() {
         let cli =
             Cli::try_parse_from(["rsvp", "a.md", "--code", "lines", "--images", "pause"]).unwrap();
-        let blocks = cli.block_settings();
+        let blocks = cli.block_settings(&Config::default());
         assert_eq!(blocks.code, Policy::Lines);
         assert_eq!(blocks.image, Policy::Pause);
         assert_eq!(blocks.table, Policy::Pause, "default kept");
@@ -175,10 +182,22 @@ mod tests {
 
         let cli =
             Cli::try_parse_from(["rsvp", "a.md", "--tables", "skip", "--math", "timed"]).unwrap();
-        let blocks = cli.block_settings();
+        let blocks = cli.block_settings(&Config::default());
         assert_eq!((blocks.table, blocks.math), (Policy::Skip, Policy::Timed));
 
         assert!(Cli::try_parse_from(["rsvp", "--code", "wrap"]).is_err());
+    }
+
+    #[test]
+    fn flags_win_over_the_config() {
+        let config =
+            Config::parse("block_cue = false\n[blocks]\ncode = \"timed\"\ntable = \"lines\"")
+                .unwrap();
+        let cli = Cli::try_parse_from(["rsvp", "a.md", "--code", "skip"]).unwrap();
+        let blocks = cli.block_settings(&config);
+        assert_eq!(blocks.code, Policy::Skip, "flag wins");
+        assert_eq!(blocks.table, Policy::Lines, "config kept");
+        assert!(!blocks.cue, "config's block_cue kept");
     }
 
     #[test]
