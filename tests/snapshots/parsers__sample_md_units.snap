@@ -1,0 +1,106 @@
+---
+source: tests/parsers.rs
+expression: "common::dump(&doc.units)"
+---
+heading 1 "Reading Markdown"
+break Paragraph
+word "Rapid" orp=1
+word "serial" orp=2
+word "visual" orp=2
+word "presentation" orp=3
+word "shows" orp=1
+word "one" orp=1 +bold
+word "word" orp=1 +bold
+word "at" orp=1
+word "a" orp=0
+word "time." orp=1 Sentence
+word "Inline" orp=2
+word "code()," orp=1 Comma +code
+word "links" orp=1 +link
+word "and" orp=1
+word "emphasis" orp=2 +italic
+word "stay" orp=1
+word "words;" orp=1 Clause
+word "the" orp=1
+word "comma" orp=1
+word "after" orp=1
+word "bold," orp=1 Comma +bold
+word "stays" orp=1
+word "put." orp=1 Sentence
+break Paragraph
+heading 2 "Blocks"
+break Paragraph
+word "A" orp=0
+word "fenced" orp=2
+word "block" orp=1
+word "pauses" orp=2
+word "playback:" orp=2 Clause
+break Paragraph
+code lang=Some("rust")
+  |fn main() {
+  |    let words = vec!["one", "two"];
+  |    for w in words {
+  |        println!("{w}");
+  |    }
+  |}
+break Paragraph
+block Table { header: ["Policy", "Default for"], rows: [["pause", "code, tables, math"], ["skip", "images"]] }
+break Paragraph
+word "Display" orp=2
+word "math:" orp=1 Clause
+break Paragraph
+block Math { tex: "\\sum_{i=1}^{n} i = \\frac{n(n+1)}{2}", display: true }
+break Paragraph
+block Image { alt: "Pipeline diagram", src: Some("pipeline.png") }
+break Paragraph
+heading 2 "Lists and quotes"
+break Paragraph
+word "Steps:" orp=1 Clause
+break Paragraph
+break ListItem
+word "Parse" orp=1
+word "the" orp=1
+word "file." orp=1 Sentence
+break ListItem
+word "Normalize" orp=2
+word "words" orp=1
+break ListItem
+word "with" orp=1
+word "ORP" orp=1
+break ListItem
+word "and" orp=1
+word "pauses." orp=2 Sentence
+break Paragraph
+break QuoteStart
+word "Reading" orp=2
+word "is" orp=1
+word "to" orp=1
+word "the" orp=1
+word "mind" orp=1
+word "what" orp=1
+word "exercise" orp=2
+word "is" orp=1
+word "to" orp=1
+word "the" orp=1
+word "body." orp=1 Sentence
+break Paragraph
+break QuoteStart
+word "Nested" orp=2
+word "quote," orp=1 Comma
+word "with" orp=1
+word "x^2" orp=2 +code
+word "inline" orp=2
+word "math." orp=1 Sentence
+break QuoteEnd
+break QuoteEnd
+break Section
+word "The" orp=1
+word "end" orp=1 Clause
+word "almost." orp=2 Sentence
+word "Indented" orp=2
+word "code" orp=1
+word "also" orp=1
+word "works:" orp=1 Clause
+break Paragraph
+code lang=None
+  |$ rsvp notes.md --wpm 400

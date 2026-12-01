@@ -1,8 +1,8 @@
 {
   "version": 18,
   "metadata": {
-    "instance_id": "4f3f4f9f-aeec-4b8b-9cf7-c88ac3c753c4",
-    "saved_at": "2026-12-01T04:41:07.592679568Z",
+    "instance_id": "e04220e0-ed0e-4ddf-9907-adb196a6e54e",
+    "saved_at": "2026-12-01T06:21:28.539727079Z",
     "writer_version": "0.13.1",
     "writer_commit": "31c784413e00e53dcedce69f3b1d89e34d6db22d"
   },
@@ -51,6 +51,29 @@
         "status": "Done",
         "title": "Scaffold crate and module layout",
         "updated_at": "2026-11-30T19:55:51.733884779Z"
+      },
+      {
+        "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
+        "card_number": 11,
+        "column_id": "4b466377-7407-4627-a464-6ff83657f01b",
+        "completed_at": null,
+        "created_at": "2026-11-30T19:52:26.883277423Z",
+        "description": "Markdown parser, all four block policies, panel with highlighting, headings, lists and quotes. See spec.md › Block handling.",
+        "due_date": null,
+        "id": "f8348dd7-fac8-42f8-9212-5f593f414d8e",
+        "labels": [
+          "M2",
+          "milestone"
+        ],
+        "points": null,
+        "position": 0,
+        "prefix": "RSVP",
+        "priority": "Medium",
+        "sprint_id": null,
+        "sprint_logs": [],
+        "status": "InProgress",
+        "title": "M2: Markdown and blocks",
+        "updated_at": "2026-12-01T06:21:28.539641073Z"
       },
       {
         "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
@@ -253,32 +276,9 @@
       },
       {
         "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
-        "card_number": 11,
-        "column_id": "11beafe1-86a6-47bf-a5b9-ebc89e2f83d7",
-        "completed_at": null,
-        "created_at": "2026-11-30T19:52:26.883277423Z",
-        "description": "Markdown parser, all four block policies, panel with highlighting, headings, lists and quotes. See spec.md › Block handling.",
-        "due_date": null,
-        "id": "f8348dd7-fac8-42f8-9212-5f593f414d8e",
-        "labels": [
-          "M2",
-          "milestone"
-        ],
-        "points": null,
-        "position": 10,
-        "prefix": "RSVP",
-        "priority": "Medium",
-        "sprint_id": null,
-        "sprint_logs": [],
-        "status": "Todo",
-        "title": "M2: Markdown and blocks",
-        "updated_at": "2026-11-30T19:52:26.883277423Z"
-      },
-      {
-        "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
         "card_number": 12,
-        "column_id": "11beafe1-86a6-47bf-a5b9-ebc89e2f83d7",
-        "completed_at": null,
+        "column_id": "f19ac126-fdbe-4745-a184-62d86e322fd1",
+        "completed_at": "2026-12-01T06:21:23.370492118Z",
         "created_at": "2026-11-30T19:52:26.895057773Z",
         "description": "parse/markdown.rs with pulldown-cmark (tables and math options). Map events: fenced/indented code, tables, display math, images, headings, lists, quotes (as QuoteStart/QuoteEnd breaks), links (anchor text only), inline code. Skip front matter. insta snapshots of fixtures.",
         "due_date": null,
@@ -287,14 +287,14 @@
           "M2"
         ],
         "points": null,
-        "position": 11,
+        "position": 10,
         "prefix": "RSVP",
         "priority": "Medium",
         "sprint_id": null,
         "sprint_logs": [],
-        "status": "Todo",
+        "status": "Done",
         "title": "Markdown parser",
-        "updated_at": "2026-11-30T19:52:26.895057773Z"
+        "updated_at": "2026-12-01T06:21:23.370492080Z"
       },
       {
         "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",

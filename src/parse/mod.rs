@@ -50,11 +50,13 @@ pub fn parse(
 ) -> Result<Document, ParseError> {
     let source = SourceMeta::new(path, format, bytes);
     match format {
-        // Until the Markdown parser lands (RSVP-12), Markdown is read as
-        // plain text.
-        Format::Text | Format::Markdown => {
+        Format::Text => {
             let text = decode(bytes)?;
             Ok(Document::new(text::units(text, opts), source))
+        }
+        Format::Markdown => {
+            let text = decode(bytes)?;
+            Ok(Document::new(markdown::units(text, opts), source))
         }
         #[cfg(feature = "pdf")]
         Format::Pdf => Err(ParseError::Pdf(

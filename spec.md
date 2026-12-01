@@ -96,8 +96,20 @@ The format comes from the file extension (case-insensitive: `.txt`/`.text`, `.md
 | Format | Crate | Structure detection |
 | --- | --- | --- |
 | Plain text (`.txt`, stdin) | none | Blank line = paragraph break. A run of 2+ lines indented 4+ columns (tabs advance to the next multiple of 4) = `Block::Code`; blank lines inside the run belong to it, as in Markdown. Code lines have tabs expanded and their common indentation removed. A single indented line is prose. |
-| Markdown (`.md`) | `pulldown-cmark` (with tables and math options) | Map events directly: fenced/indented code, tables, display math, images, headings, lists, quotes. Front matter is skipped. |
+| Markdown (`.md`) | `pulldown-cmark` (with tables, math and strikethrough options) | Map events directly: fenced/indented code, tables, display math, images, headings, lists, quotes. Details below. |
 | PDF (`.pdf`) | `mupdf` bindings (fallback: `pdfium-render`) | Heuristics on text spans, below. |
+
+### Markdown mapping
+
+- A paragraph is tokenized as a whole, and each word takes the style at its first letter. Punctuation after styled text stays on its word, so `**bold**,` is one bold word with a comma pause.
+- Inline code (`` `x` ``) and inline math (`$x$`) are words in the code style, shown as written. Their pause comes only from punctuation after the code: `` `foo`, `` pauses for the comma, `` `a.b.` `` does not pause.
+- Links keep only their anchor text. Strikethrough, superscript and subscript text is shown plain.
+- Headings keep their text only, with inline markup removed. Empty headings are dropped.
+- A fenced code block's language is the first word of its info string (` ```rust title ` gives `rust`).
+- Table cells keep their text only. Display math (`$$…$$`) and images become blocks even inside a paragraph, which splits the paragraph around them.
+- A top-level list starts a new paragraph; a nested list does not, since each item already has its `•` cue. Paragraphs inside loose list items add no extra breaks.
+- A thematic break (`---`) is `Break(Section)`, replacing the paragraph break before it. Paragraph and section breaks look past quote markers, so content after a quote still gets its break.
+- Front matter (YAML `---` or TOML `+++`), raw HTML, HTML comments and footnote references are dropped. Task-list markers stay as text (`[ ]`, `[x]`).
 
 ### PDF heuristics
 

@@ -1,5 +1,5 @@
 ---
-source: tests/text_parser.rs
+source: tests/parsers.rs
 expression: "common::dump(&doc.units)"
 ---
 word "The" orp=1
