@@ -2,7 +2,7 @@
   "version": 18,
   "metadata": {
     "instance_id": "1a84e620-4c2b-4972-a2c7-6f33852a3bd8",
-    "saved_at": "2026-12-01T12:53:00.336994997Z",
+    "saved_at": "2026-12-01T12:54:28.753834263Z",
     "writer_version": "0.13.1",
     "writer_commit": "31c784413e00e53dcedce69f3b1d89e34d6db22d"
   },
@@ -51,29 +51,6 @@
         "status": "Done",
         "title": "Scaffold crate and module layout",
         "updated_at": "2026-11-30T19:55:51.733884779Z"
-      },
-      {
-        "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
-        "card_number": 24,
-        "column_id": "4b466377-7407-4627-a464-6ff83657f01b",
-        "completed_at": null,
-        "created_at": "2026-11-30T19:52:45.279621952Z",
-        "description": "Config file, resume state, themes, help overlay. See spec.md › Config and Resume state.",
-        "due_date": null,
-        "id": "a10cd973-2772-4473-bc6d-e3366c05a8cd",
-        "labels": [
-          "M4",
-          "milestone"
-        ],
-        "points": null,
-        "position": 0,
-        "prefix": "RSVP",
-        "priority": "Medium",
-        "sprint_id": null,
-        "sprint_logs": [],
-        "status": "InProgress",
-        "title": "M4: Persistence",
-        "updated_at": "2026-12-01T12:48:06.628913287Z"
       },
       {
         "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
@@ -631,8 +608,8 @@
       {
         "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
         "card_number": 28,
-        "column_id": "11beafe1-86a6-47bf-a5b9-ebc89e2f83d7",
-        "completed_at": null,
+        "column_id": "f19ac126-fdbe-4745-a184-62d86e322fd1",
+        "completed_at": "2026-12-01T12:54:28.743167647Z",
         "created_at": "2026-11-30T19:52:45.311086883Z",
         "description": "ui/help.rs. `?` shows the keybinding table; Esc closes it. Playback paused while open.",
         "due_date": null,
@@ -641,14 +618,37 @@
           "M4"
         ],
         "points": null,
-        "position": 27,
+        "position": 26,
         "prefix": "RSVP",
         "priority": "Low",
         "sprint_id": null,
         "sprint_logs": [],
-        "status": "Todo",
+        "status": "Done",
         "title": "Help overlay",
-        "updated_at": "2026-11-30T19:52:45.311086883Z"
+        "updated_at": "2026-12-01T12:54:28.743167464Z"
+      },
+      {
+        "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
+        "card_number": 24,
+        "column_id": "f19ac126-fdbe-4745-a184-62d86e322fd1",
+        "completed_at": "2026-12-01T12:54:28.753743113Z",
+        "created_at": "2026-11-30T19:52:45.279621952Z",
+        "description": "Config file, resume state, themes, help overlay. See spec.md › Config and Resume state.",
+        "due_date": null,
+        "id": "a10cd973-2772-4473-bc6d-e3366c05a8cd",
+        "labels": [
+          "M4",
+          "milestone"
+        ],
+        "points": null,
+        "position": 27,
+        "prefix": "RSVP",
+        "priority": "Medium",
+        "sprint_id": null,
+        "sprint_logs": [],
+        "status": "Done",
+        "title": "M4: Persistence",
+        "updated_at": "2026-12-01T12:54:28.753743073Z"
       },
       {
         "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",

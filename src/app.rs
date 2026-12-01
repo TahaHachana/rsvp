@@ -30,6 +30,21 @@ pub fn handle_key(player: &mut Player, ui: &mut UiState, key: KeyEvent, now: Ins
     if key.kind != KeyEventKind::Press {
         return Action::Continue;
     }
+    // Help takes only its own keys, and quitting.
+    if ui.help {
+        match key.code {
+            KeyCode::Char('?') | KeyCode::Esc => {
+                ui.help = false;
+                player.release(now);
+            }
+            KeyCode::Char('q') => return Action::Quit,
+            KeyCode::Char('c') if key.modifiers.contains(KeyModifiers::CONTROL) => {
+                return Action::Quit
+            }
+            _ => {}
+        }
+        return Action::Continue;
+    }
     if ui.percent_input.is_some() && percent_prompt(player, ui, key, now) {
         return Action::Continue;
     }
@@ -80,6 +95,10 @@ pub fn handle_key(player: &mut Player, ui: &mut UiState, key: KeyEvent, now: Ins
         KeyCode::Char('g') => ui.percent_input = Some(String::new()),
         KeyCode::Char('p') => player.peek(),
         KeyCode::Char('f') => ui.focus = !ui.focus,
+        KeyCode::Char('?') => {
+            ui.help = true;
+            player.hold();
+        }
         KeyCode::Left | KeyCode::Right => {
             let by = if key.modifiers.contains(KeyModifiers::SHIFT) {
                 Seek::Sentence
@@ -519,6 +538,36 @@ mod tests {
         assert!(ui.focus);
         keys(&mut p, &mut ui, &[KeyCode::Char('f')]);
         assert!(!ui.focus);
+    }
+
+    #[test]
+    fn question_mark_opens_help_and_pauses() {
+        let (mut p, mut ui) = (long_player(), UiState::default());
+        p.play(Instant::now());
+        keys(&mut p, &mut ui, &[KeyCode::Char('?')]);
+        assert!(ui.help);
+        assert_eq!(p.state(), State::Paused);
+        // Other keys do nothing while help is open.
+        keys(
+            &mut p,
+            &mut ui,
+            &[KeyCode::Right, KeyCode::Char(' '), KeyCode::Char('f')],
+        );
+        assert_eq!(
+            (p.position(), p.state(), ui.focus),
+            (0, State::Paused, false)
+        );
+        keys(&mut p, &mut ui, &[KeyCode::Esc]);
+        assert!(!ui.help);
+        assert_eq!(p.state(), State::Playing, "playback resumes");
+
+        keys(&mut p, &mut ui, &[KeyCode::Char('?'), KeyCode::Char('?')]);
+        assert!(!ui.help, "? closes it too");
+        keys(&mut p, &mut ui, &[KeyCode::Char('?')]);
+        assert_eq!(
+            handle_key(&mut p, &mut ui, press(KeyCode::Char('q')), Instant::now()),
+            Action::Quit
+        );
     }
 
     #[test]

@@ -91,6 +91,8 @@ pub struct UiState {
     pub percent_input: Option<String>,
     /// Focus mode: both bars hidden.
     pub focus: bool,
+    /// The help overlay is open.
+    pub help: bool,
 }
 
 impl UiState {
@@ -176,6 +178,9 @@ pub fn render(frame: &mut Frame, player: &Player, ui: &mut UiState, theme: &Them
             .alignment(Alignment::Center)
             .style(Style::default().fg(colour));
         frame.render_widget(text, row(area.bottom() - 1));
+    }
+    if ui.help {
+        help::render(area, frame.buffer_mut(), theme);
     }
 }
 

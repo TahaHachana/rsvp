@@ -103,6 +103,8 @@ pub struct Player {
     quote_depths: Vec<u8>,
     /// The state to return to when peek closes.
     peek_return: Option<State>,
+    /// Whether `hold` paused playback, so `release` should resume it.
+    held: bool,
     /// `remaining[i]`: display time of units `i..` at full speed, in base
     /// intervals. Blocks count as zero.
     remaining: Vec<f64>,
@@ -132,6 +134,7 @@ impl Player {
             last_skipped: None,
             quote_depths,
             peek_return: None,
+            held: false,
             remaining,
         }
     }
@@ -356,6 +359,26 @@ impl Player {
             self.play(now);
         } else {
             self.state = previous;
+        }
+    }
+
+    /// Stops time while an overlay such as help is open: pauses playback,
+    /// and freezes a `timed` block's countdown.
+    pub fn hold(&mut self) {
+        match self.state {
+            State::Playing => {
+                self.pause();
+                self.held = true;
+            }
+            State::InBlock => self.freeze_countdown(),
+            State::Paused | State::Peek | State::Finished => {}
+        }
+    }
+
+    /// Ends a [`Player::hold`]: resumes playback if the hold paused it.
+    pub fn release(&mut self, now: Instant) {
+        if std::mem::take(&mut self.held) && self.state == State::Paused {
+            self.play(now);
         }
     }
 
@@ -1315,6 +1338,33 @@ mod tests {
         assert_eq!(at(&mut p, "C"), "Book › Ch 1 › Sec");
         assert_eq!(at(&mut p, "D"), "Book › Ch 2", "Sec is dropped");
         assert!(player(vec![word("aaaa")]).heading_path().is_empty());
+    }
+
+    #[test]
+    fn hold_and_release() {
+        let t0 = Instant::now();
+        let mut p = player(vec![word("aaaa"), word("bbbb")]);
+        p.play(t0);
+        p.hold();
+        assert_eq!(p.state(), State::Paused);
+        p.release(t0);
+        assert_eq!(p.state(), State::Playing, "resumed: the hold paused it");
+
+        p.pause();
+        p.hold();
+        p.release(t0);
+        assert_eq!(p.state(), State::Paused, "was already paused: stays paused");
+
+        let mut p = player_with(
+            vec![code(&["x"]), word("bbbb")],
+            with_code_policy(Policy::Timed),
+        );
+        p.play(t0);
+        run_until(&mut p, t0, State::InBlock, 3);
+        p.hold();
+        assert_eq!((p.state(), p.next_deadline()), (State::InBlock, None));
+        p.release(t0);
+        assert_eq!(p.state(), State::InBlock);
     }
 
     #[test]

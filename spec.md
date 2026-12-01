@@ -233,7 +233,7 @@ The word is split into grapheme clusters, and the "letters" are its alphanumeric
 | `b` | On a block, switch its type to the next policy (pause → timed → lines → skip) for this session. The block restarts under the new policy at once, without the cue, and playback resumes if paused |
 | `j` / `k`, `h` / `l` | Scroll inside a block panel |
 | `f` | Focus mode |
-| `?` | Help overlay |
+| `?` | Help overlay: every key in a centred box over the current screen. It pauses playback (and a `timed` block's countdown) while open; only `?`, `Esc` and quitting work, and closing it resumes playback if opening it paused it. On a short terminal the last row says more keys didn't fit |
 | `Esc` | Close the help overlay or peek, or cancel the `g` prompt; does nothing otherwise |
 | `q` / `Ctrl+C` | Quit from any state (saves position) |
 
