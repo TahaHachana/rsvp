@@ -12,22 +12,25 @@ use unicode_segmentation::UnicodeSegmentation;
 use unicode_width::UnicodeWidthStr;
 
 use super::{block_label, Theme};
-use crate::model::{BreakKind, InlineStyle, Unit, Word};
+use crate::blocks::{self, kind_name};
+use crate::model::{Block, BreakKind, InlineStyle, Unit, Word};
+use crate::player::View;
 
 const GUIDE_ABOVE: &str = "╷";
 const GUIDE_BELOW: &str = "╵";
 const LIST_CUE: &str = "•";
+const BLOCK_CUE: &str = "▸";
 
 pub struct Reader<'a> {
-    unit: Option<&'a Unit>,
+    view: View<'a>,
     theme: &'a Theme,
     guides: bool,
 }
 
 impl<'a> Reader<'a> {
-    pub fn new(unit: Option<&'a Unit>, theme: &'a Theme) -> Self {
+    pub fn new(view: View<'a>, theme: &'a Theme) -> Self {
         Self {
-            unit,
+            view,
             theme,
             guides: true,
         }
@@ -62,23 +65,43 @@ impl Widget for Reader<'_> {
         let y = reading_row(area);
         let pivot_x = pivot_column(area);
         let dim = Style::default().fg(self.theme.dim);
-        match self.unit {
-            Some(Unit::Word(word)) => draw_word(word, area, pivot_x, y, self.theme, buf),
-            Some(Unit::Heading { text, .. }) => {
+        let mut guides = self.guides;
+        match self.view {
+            View::Unit(Unit::Word(word)) => draw_word(word, area, pivot_x, y, self.theme, buf),
+            View::Unit(Unit::Heading { text, .. }) => {
                 let style = Style::default()
                     .fg(self.theme.accent)
                     .add_modifier(Modifier::BOLD);
                 draw_centered(text, area, y, style, buf);
             }
-            Some(Unit::Break(BreakKind::ListItem)) => {
+            View::Unit(Unit::Break(BreakKind::ListItem)) => {
                 buf.set_string(pivot_x, y, LIST_CUE, Style::default().fg(self.theme.accent));
             }
-            Some(Unit::Block(block)) => {
+            View::Cue(kind) => {
+                // The arrow sits on the pivot column, where the eye already is.
+                buf.set_string(
+                    pivot_x,
+                    y,
+                    BLOCK_CUE,
+                    Style::default().fg(self.theme.accent),
+                );
+                if pivot_x + 2 < area.right() {
+                    let room = usize::from(area.right() - pivot_x - 2);
+                    buf.set_stringn(pivot_x + 2, y, kind_name(kind), room, dim);
+                }
+            }
+            View::Line { block, index } => {
+                guides = false;
+                draw_block_line(block, index, area, y, buf);
+            }
+            // Until the panel lands (RSVP-14), an open block shows its label.
+            View::Unit(Unit::Block(block)) | View::Placeholder(block) | View::Panel(block) => {
+                guides = false;
                 draw_centered(&format!("⟨{}⟩", block_label(block)), area, y, dim, buf);
             }
-            Some(Unit::Break(_)) | None => {}
+            View::Unit(Unit::Break(_)) | View::Nothing => guides = false,
         }
-        if self.guides && self.unit.is_some() {
+        if guides {
             if y > area.y {
                 buf.set_string(pivot_x, y - 1, GUIDE_ABOVE, dim);
             }
@@ -156,6 +179,21 @@ fn draw_word(word: &Word, area: Rect, pivot_x: u16, y: u16, theme: &Theme, buf: 
     }
 }
 
+/// Draws line `index` of a block in `lines` mode. The block is centred as
+/// a whole, by its widest line, so indentation lines up from one line to
+/// the next. Lines wider than the area are cut at the right edge.
+fn draw_block_line(block: &Block, index: usize, area: Rect, y: u16, buf: &mut Buffer) {
+    let lines = blocks::lines(block);
+    let Some(line) = lines.get(index) else {
+        return;
+    };
+    let widest = lines.iter().map(|l| l.width()).max().unwrap_or(0);
+    let pad = usize::from(area.width).saturating_sub(widest) / 2;
+    // `pad < area.width`, which is a u16.
+    let x = area.x + pad as u16;
+    buf.set_stringn(x, y, line, usize::from(area.right() - x), Style::default());
+}
+
 /// Draws `text` centred on row `y`, ending in `…` if it is too wide.
 fn draw_centered(text: &str, area: Rect, y: u16, style: Style, buf: &mut Buffer) {
     let max = usize::from(area.width);
@@ -196,7 +234,7 @@ mod tests {
     fn render(unit: &Unit, w: u16, h: u16) -> Buffer {
         let area = Rect::new(0, 0, w, h);
         let mut buf = Buffer::empty(area);
-        Reader::new(Some(unit), &Theme::default()).render(area, &mut buf);
+        Reader::new(View::Unit(unit), &Theme::default()).render(area, &mut buf);
         buf
     }
 
@@ -261,12 +299,10 @@ mod tests {
 
         let area = Rect::new(0, 0, 80, 24);
         let mut buf = Buffer::empty(area);
-        Reader::new(
-            Some(&Unit::Word(words("word").remove(0))),
-            &Theme::default(),
-        )
-        .guides(false)
-        .render(area, &mut buf);
+        let word = Unit::Word(words("word").remove(0));
+        Reader::new(View::Unit(&word), &Theme::default())
+            .guides(false)
+            .render(area, &mut buf);
         assert_eq!(buf[(32, 11)].symbol(), " ");
     }
 
@@ -340,11 +376,98 @@ mod tests {
         assert!(row(&render(&block, 80, 24), 12).contains("⟨code · rust · 14 lines⟩"));
     }
 
+    fn render_view(view: View, w: u16, h: u16) -> Buffer {
+        let area = Rect::new(0, 0, w, h);
+        let mut buf = Buffer::empty(area);
+        Reader::new(view, &Theme::default()).render(area, &mut buf);
+        buf
+    }
+
+    #[test]
+    fn block_cue_sits_on_the_pivot_column() {
+        let buf = render_view(View::Cue(crate::model::BlockKind::Code), 80, 24);
+        assert_eq!(buf[(32, 12)].symbol(), BLOCK_CUE);
+        assert_eq!(buf[(32, 12)].fg, Color::Red);
+        assert_eq!(row(&buf, 12).trim(), "▸ code");
+        assert_eq!(
+            buf[(32, 11)].symbol(),
+            GUIDE_ABOVE,
+            "guides stay for the cue"
+        );
+    }
+
+    #[test]
+    fn lines_mode_centres_the_block_and_keeps_indentation() {
+        let block = Block::Code {
+            lang: None,
+            lines: vec!["fn main() {".into(), "    go();".into(), "}".into()],
+        };
+        // Widest line is 11 columns; (80 - 11) / 2 = 34.
+        let first = render_view(
+            View::Line {
+                block: &block,
+                index: 0,
+            },
+            80,
+            24,
+        );
+        assert_eq!(row(&first, 12), " ".repeat(34) + "fn main() {");
+        let second = render_view(
+            View::Line {
+                block: &block,
+                index: 1,
+            },
+            80,
+            24,
+        );
+        assert_eq!(row(&second, 12), " ".repeat(34) + "    go();");
+        assert_eq!(second[(32, 11)].symbol(), " ", "no guides in lines mode");
+        // Out of range draws nothing.
+        let none = render_view(
+            View::Line {
+                block: &block,
+                index: 9,
+            },
+            80,
+            24,
+        );
+        assert_eq!(row(&none, 12), "");
+        // A line wider than the screen starts at the left edge and is cut.
+        let wide = Block::Code {
+            lang: None,
+            lines: vec!["x".repeat(100)],
+        };
+        assert_eq!(
+            row(
+                &render_view(
+                    View::Line {
+                        block: &wide,
+                        index: 0
+                    },
+                    40,
+                    10
+                ),
+                5
+            ),
+            "x".repeat(40)
+        );
+    }
+
+    #[test]
+    fn placeholder_shows_the_block_label() {
+        let image = Block::Image {
+            alt: "diagram".into(),
+            src: None,
+        };
+        let buf = render_view(View::Placeholder(&image), 80, 24);
+        assert_eq!(row(&buf, 12).trim(), "⟨image · diagram⟩");
+    }
+
     #[test]
     fn nothing_to_show_draws_nothing() {
         let area = Rect::new(0, 0, 40, 10);
         let mut buf = Buffer::empty(area);
-        Reader::new(None, &Theme::default()).render(area, &mut buf);
+        Reader::new(View::Nothing, &Theme::default()).render(area, &mut buf);
         assert_eq!(buf, Buffer::empty(area));
     }
 
@@ -358,7 +481,7 @@ mod tests {
             Rect::new(9, 3, 5, 5), // reaches past the buffer
             Rect::new(3, 1, 2, 1),
         ] {
-            Reader::new(Some(&word), &Theme::default()).render(area, &mut buf);
+            Reader::new(View::Unit(&word), &Theme::default()).render(area, &mut buf);
         }
     }
 

@@ -66,6 +66,7 @@ pub fn run(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::blocks::BlockSettings;
     use crate::model::{Document, Format, SourceMeta};
     use crate::normalize::NormalizeOptions;
     use crate::player::State;
@@ -74,7 +75,7 @@ mod tests {
     fn player() -> Player {
         let units = crate::parse::text::units("one two three", &NormalizeOptions::default());
         let doc = Document::new(units, SourceMeta::new(None, Format::Text, b""));
-        Player::new(doc, Timing::default(), 300)
+        Player::new(doc, Timing::default(), BlockSettings::default(), 300)
     }
 
     fn press(code: KeyCode) -> KeyEvent {

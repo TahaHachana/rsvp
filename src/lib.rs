@@ -4,6 +4,7 @@
 //! snapshot tests under `tests/` can use it.
 
 pub mod app;
+pub mod blocks;
 pub mod config;
 pub mod model;
 pub mod normalize;

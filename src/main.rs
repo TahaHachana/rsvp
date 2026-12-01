@@ -6,6 +6,7 @@ use std::path::PathBuf;
 use anyhow::{bail, Context};
 use clap::{Parser, ValueEnum};
 
+use rsvp::blocks::BlockSettings;
 use rsvp::model::Format;
 use rsvp::normalize::NormalizeOptions;
 use rsvp::parse::{self, Input};
@@ -69,7 +70,7 @@ fn main() -> anyhow::Result<()> {
         Input::File(path) => format!("could not open {}", path.display()),
         Input::Stdin => "could not read stdin".to_owned(),
     })?;
-    let mut player = Player::new(doc, Timing::default(), cli.wpm);
+    let mut player = Player::new(doc, Timing::default(), BlockSettings::default(), cli.wpm);
 
     // `init` also installs a panic hook that restores the terminal first.
     let mut terminal = ratatui::try_init().context("could not set up the terminal")?;

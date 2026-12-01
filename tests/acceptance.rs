@@ -3,6 +3,7 @@
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
+use rsvp::blocks::BlockSettings;
 use rsvp::model::{BreakKind, Pause, Unit};
 use rsvp::normalize::NormalizeOptions;
 use rsvp::parse::{load, Input};
@@ -59,7 +60,7 @@ fn three_hundred_words_at_300_wpm_take_60_to_75_seconds() {
     assert_eq!(sentences, 20);
     assert_eq!(breaks + 1, 4, "paragraphs");
 
-    let mut player = Player::new(doc, Timing::default(), 300);
+    let mut player = Player::new(doc, Timing::default(), BlockSettings::default(), 300);
     let total = play_through(&mut player);
     println!("accept_300.txt at 300 WPM: {:.2} s", total.as_secs_f64());
     assert!(

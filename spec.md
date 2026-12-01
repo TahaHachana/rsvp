@@ -132,16 +132,17 @@ Code is not read in a straight line, so it is never played word by word. Every b
 | --- | --- | --- |
 | `pause` | Playback stops. The block appears in a centred, bordered panel (code is syntax-highlighted with `syntect`). Space resumes. | Code, tables, math |
 | `timed` | Same panel, but it moves on by itself after `base_ms + per_line_ms × lines + per_token_ms × tokens`. Scrolling freezes the countdown, and the panel then behaves like `pause`. Space leaves the block at any time. Other keys keep their usual meaning and don't touch the countdown. | none |
-| `lines` | One line at a time, centred as a block, indentation kept. Time per line scales with its token count. | none |
-| `skip` | Shows a placeholder such as `⟨code · rust · 14 lines⟩` for 600 ms. `e` expands the most recently skipped block into `pause` mode, both during the placeholder and afterwards until playback reaches the next block. | Images |
+| `lines` | One line at a time, centred as a block (by its widest line) so indentation lines up. Each line shows for one word interval per whitespace token, half an interval if blank, with the speed ramp applied. An empty block is passed over. | none |
+| `skip` | Shows a placeholder such as `⟨code · rust · 14 lines⟩` for 600 ms, whatever the WPM. `e` expands the most recently skipped block into `pause` mode, both during the placeholder and afterwards until playback reaches the next block. Leaving the expanded block resumes right after it. | Images |
 
 ### Panel details
 
 - The panel shows a title bar with the block kind, language and line count, e.g. `code · rust · 14 lines`.
 - Blocks taller than the terminal scroll with `j`/`k` or `↑`/`↓`. A scrollbar appears when needed.
 - Wide lines scroll horizontally with `h`/`l`. They are not wrapped, because wrapping breaks code.
-- Tables render with column alignment. Math shows the raw TeX in v1.
-- Before a `pause` or `timed` block, the word display shows a short cue (`▸ code`) for one word interval so the stop doesn't jar. This can be turned off.
+- Tables render with column alignment: cells padded to their column's display width, two spaces between columns, and a `─` rule under the header. `lines` mode uses the same text. Math shows the raw TeX in v1.
+- Before a `pause` or `timed` block, the word display shows a short cue (`▸ code`) for one word interval so the stop doesn't jar. The `▸` sits on the pivot column. This can be turned off (`block_cue = false`).
+- Leaving a block with Space restarts the speed ramp, like any resume. A `timed` block that closes by itself does not: playback never stopped.
 
 ### Inline elements
 
@@ -316,6 +317,7 @@ src/
   model.rs         # Unit, Word, Block, Document
   normalize.rs     # tokenizing, ORP, pauses, index
   timing.rs        # display time per unit, ramp
+  blocks.rs        # block policies, timed/lines timing, block text
   parse/{mod,text,markdown,pdf}.rs
   player.rs        # state machine + clock, no terminal code
   ui/{mod,reader,panel,bars,help}.rs

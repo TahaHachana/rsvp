@@ -46,7 +46,7 @@ pub fn render(frame: &mut Frame, player: &Player, theme: &Theme) {
         frame.render_widget(too_small(area), middle(area));
         return;
     }
-    frame.render_widget(reader::Reader::new(player.current(), theme), area);
+    frame.render_widget(reader::Reader::new(player.view(), theme), area);
 }
 
 fn too_small(area: Rect) -> Paragraph<'static> {
@@ -93,6 +93,7 @@ pub fn block_label(block: &Block) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::blocks::BlockSettings;
     use crate::model::{Document, Format, SourceMeta};
     use crate::normalize::NormalizeOptions;
     use crate::timing::Timing;
@@ -102,7 +103,7 @@ mod tests {
     fn player(text: &str) -> Player {
         let units = crate::parse::text::units(text, &NormalizeOptions::default());
         let doc = Document::new(units, SourceMeta::new(None, Format::Text, b""));
-        Player::new(doc, Timing::default(), 300)
+        Player::new(doc, Timing::default(), BlockSettings::default(), 300)
     }
 
     fn screen(terminal: &Terminal<TestBackend>) -> String {
