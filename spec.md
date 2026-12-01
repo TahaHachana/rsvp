@@ -100,7 +100,7 @@ The format comes from the file extension (case-insensitive: `.txt`/`.text`, `.md
 | --- | --- | --- |
 | Plain text (`.txt`, stdin) | none | Blank line = paragraph break. A run of 2+ lines indented 4+ columns (tabs advance to the next multiple of 4) = `Block::Code`; blank lines inside the run belong to it, as in Markdown. Code lines have tabs expanded and their common indentation removed. A single indented line is prose. |
 | Markdown (`.md`) | `pulldown-cmark` (with tables, math and strikethrough options) | Map events directly: fenced/indented code, tables, display math, images, headings, lists, quotes. Details below. |
-| PDF (`.pdf`) | `mupdf` bindings (fallback: `pdfium-render`) | Heuristics on text spans, below. |
+| PDF (`.pdf`) | `mupdf` (MuPDF built into the binary) | Heuristics on text spans, below. |
 
 ### Markdown mapping
 
@@ -347,6 +347,10 @@ tests/fixtures/    # sample .txt, .md, .pdf
 
 Put PDF support behind a cargo feature (`pdf`, on by default) so the crate builds without MuPDF.
 
+### Licensing
+
+The rsvp source is MIT-licensed. PDF support uses MuPDF (`mupdf` crate), which is AGPL-3.0, so binaries built with the default `pdf` feature are AGPL-3.0; `--no-default-features` builds an MIT-only binary without PDF support. MuPDF was chosen over `pdfium-render` (RSVP-30) because it is compiled into the binary, so `cargo install` works with no runtime library to find, and its structured text (per-character font, size, monospace and bold flags, positions) maps directly onto the PDF heuristics. Building it needs a C compiler; the first build takes under a minute on a multi-core machine.
+
 ### Milestones
 
 1. **M1, plain-text RSVP:** model, normalizer, player, reader view, WPM and pause keys.
@@ -377,4 +381,3 @@ Put PDF support behind a cargo feature (`pdf`, on by default) so the crate build
 
 - Final name for the binary.
 - Whether `lines` mode should become the default for blocks under 5 lines.
-- PDF backend licensing: MuPDF is AGPL, so a binary built with the default `pdf` feature is AGPL. Either accept that, or make `pdfium-render` (Apache-2.0/MIT) the default and MuPDF the optional backend.
