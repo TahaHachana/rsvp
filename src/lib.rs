@@ -3,6 +3,7 @@
 //! The library holds everything except CLI wiring, so integration and
 //! snapshot tests under `tests/` can use it.
 
+pub mod app;
 pub mod config;
 pub mod model;
 pub mod normalize;

@@ -147,7 +147,7 @@ The player is a state machine driven by a monotonic clock, separate from renderi
 
 `Playing` → `Paused` (user) · `Playing` → `InBlock` (a block with `pause`/`timed` policy) → `Playing` (resume or timer) · any state → `Peek` (context view) → previous state · `Playing` → `Finished` at the end of the document.
 
-- The player starts `Paused` on the first shown unit (`Finished` if the document has none). Paragraph, section and quote markers are never on screen; playback steps over them.
+- The player starts `Paused` on the first shown unit (`Finished` if the document has none), and the app starts playback as soon as it opens. Paragraph, section and quote markers are never on screen; playback steps over them.
 - Resuming replays the current unit with its full time and restarts the speed ramp.
 - WPM is clamped to 50–2000. A WPM change applies from the next unit; the one on screen keeps its deadline.
 - At the end, the last unit stays on screen and `Space` does nothing.
@@ -205,7 +205,7 @@ The word is split into grapheme clusters, and the "letters" are its alphanumeric
 | Key | Action |
 | --- | --- |
 | `Space` | Play / pause; leave a block and resume |
-| `+` / `-` | WPM ±25 |
+| `+` / `-` | WPM ±25 (`=` also works as `+`, so no Shift is needed) |
 | `↑` / `↓` | WPM ±25; in a block panel, scroll instead |
 | `←` / `→` | Back / forward one word (one sentence with `Shift`) |
 | `[` / `]` | Previous / next paragraph |
@@ -218,7 +218,7 @@ The word is split into grapheme clusters, and the "letters" are its alphanumeric
 | `f` | Focus mode |
 | `?` | Help overlay |
 | `Esc` | Close the help overlay or peek; does nothing otherwise |
-| `q` | Quit from any state (saves position) |
+| `q` / `Ctrl+C` | Quit from any state (saves position) |
 
 Keys depend on state: in `InBlock`, `↑`/`↓` scroll the panel, and `+`/`-` are the only WPM keys.
 
@@ -232,7 +232,7 @@ rsvp <FILE> [--wpm N] [--format txt|md|pdf] [--from PERCENT]
 POLICY = pause | timed | lines | skip
 ```
 
-If `FILE` is `-` or absent and stdin is piped, read stdin as plain text.
+If `FILE` is `-` or absent and stdin is piped, read stdin as plain text. Keys are still read from the terminal (`/dev/tty`). With no `FILE` and nothing piped, exit with an error pointing to `--help`. Errors opening or parsing the input are reported before the terminal is taken over.
 
 ### Config
 
@@ -298,6 +298,7 @@ Rust (stable, 2021 edition). `ratatui` + `crossterm` for the TUI, `pulldown-cmar
 ```
 src/
   main.rs          # CLI, wiring
+  app.rs           # event loop, key handling
   config.rs
   state.rs         # resume positions
   model.rs         # Unit, Word, Block, Document

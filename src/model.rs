@@ -181,7 +181,7 @@ pub fn content_hash(bytes: &[u8]) -> u64 {
 
 #[derive(Debug, thiserror::Error)]
 pub enum ParseError {
-    #[error("could not read input: {0}")]
+    #[error("could not read input")]
     Io(#[from] std::io::Error),
     #[error("input is not valid UTF-8")]
     InvalidUtf8,
