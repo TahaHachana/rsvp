@@ -43,11 +43,13 @@ impl Default for Config {
     }
 }
 
-/// The `[theme]` table: colour overrides on top of the default theme.
-/// Colours are names (`red`, `light-blue`), `#rrggbb` or 0–255 indexes.
+/// The `[theme]` table: a built-in theme name, and colour overrides on
+/// top of it. Colours are names (`red`, `light-blue`), `#rrggbb` or 0–255
+/// indexes.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct ThemeConfig {
+    pub name: Option<String>,
     pub accent: Option<String>,
     pub code: Option<String>,
     pub dim: Option<String>,
@@ -127,6 +129,14 @@ impl Config {
                 return Err(format!("timing.{name} must be zero or more, got {value}"));
             }
         }
+        if let Some(name) = &self.theme.name {
+            if Theme::named(name).is_none() {
+                return Err(format!(
+                    "theme.name: unknown theme {name:?} (one of {})",
+                    Theme::NAMES.join(", ")
+                ));
+            }
+        }
         for (name, value) in [
             ("accent", &self.theme.accent),
             ("code", &self.theme.code),
@@ -161,10 +171,15 @@ impl Config {
         }
     }
 
-    /// The default theme with the `[theme]` colours applied. Colours were
-    /// checked when the config was parsed.
-    pub fn theme(&self) -> Theme {
-        let mut theme = Theme::default();
+    /// The theme: `name` if given (as by `--theme`), else the config's
+    /// `[theme] name`, else the default; with the `[theme]` colours applied
+    /// on top. Config names and colours were checked when it was parsed;
+    /// an unknown `name` falls back to the default.
+    pub fn theme(&self, name: Option<&str>) -> Theme {
+        let mut theme = name
+            .or(self.theme.name.as_deref())
+            .and_then(Theme::named)
+            .unwrap_or_default();
         let set = |slot: &mut Color, value: &Option<String>| {
             if let Some(c) = value.as_deref().and_then(|v| parse_color(v).ok()) {
                 *slot = c;
@@ -253,7 +268,7 @@ accent = "red"
         assert_eq!(config.timing(), Timing::default());
         assert_eq!(config.block_settings(), BlockSettings::default());
         assert_eq!(config.wpm, 300);
-        assert_eq!(config.theme().accent, Color::Red);
+        assert_eq!(config.theme(None).accent, Color::Red);
     }
 
     #[test]
@@ -277,10 +292,27 @@ accent = "red"
         );
         assert_eq!((blocks.timed.base_ms, blocks.timed.per_line_ms), (900, 400));
         assert!(config.normalize_options().split_long_words);
-        let theme = config.theme();
+        let theme = config.theme(None);
         assert_eq!(theme.accent, Color::Rgb(0xff, 0x88, 0x00));
         assert_eq!(theme.dim, Color::Indexed(244));
         assert_eq!(theme.code, Theme::default().code);
+    }
+
+    #[test]
+    fn theme_by_name_with_overrides_and_cli_precedence() {
+        let config = Config::parse("[theme]\nname = \"solarized\"\ndim = \"white\"").unwrap();
+        let theme = config.theme(None);
+        assert_eq!(theme.accent, Theme::named("solarized").unwrap().accent);
+        assert_eq!(
+            theme.dim,
+            Color::White,
+            "override on top of the named theme"
+        );
+        let theme = config.theme(Some("light"));
+        assert_eq!(theme.syntax, "InspiredGitHub", "the flag's theme wins");
+        assert_eq!(theme.dim, Color::White, "config colours still apply");
+        assert_eq!(Config::default().theme(None), Theme::default());
+        assert!(error("[theme]\nname = \"neon\"").starts_with("theme.name: unknown theme \"neon\""));
     }
 
     fn error(text: &str) -> String {

@@ -261,6 +261,7 @@ TOML at `$XDG_CONFIG_HOME/rsvp/config.toml`, or the file given with `--config PA
 - Unknown keys are errors (so `wmp = 400` is caught), as are wrong types, unknown policies and colours, `wpm` outside 50–2000, and negative timing factors. Errors name the file and, for TOML problems, the line.
 - `ramp_words` and `block_cue` are top-level keys even though they belong to timing and blocks.
 - Colours are names (`red`, `light-blue`, `dark-gray`), `#rrggbb`, or 0–255 palette indexes.
+- Themes: `default` (red accent, cyan code, dark-gray dim), `light` for light backgrounds, `solarized` and `gruvbox`. Each also picks a matching syntect theme for highlighted code. The theme is `--theme NAME`, else `[theme] name`, else `default`; the `[theme]` colours then apply on top of it.
 
 ```toml
 wpm = 300
@@ -291,6 +292,7 @@ per_line_ms = 400
 per_token_ms = 40
 
 [theme]
+name = "default"       # default, light, solarized, gruvbox
 accent = "red"         # pivot letter, headings, cues
 code = "cyan"          # inline code, math
 dim = "dark-gray"      # guides, bars, placeholders

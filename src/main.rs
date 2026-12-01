@@ -12,6 +12,7 @@ use rsvp::model::{BlockKind, Format};
 use rsvp::parse::{self, Input};
 use rsvp::player::{Player, State};
 use rsvp::state::{self, Found, Positions};
+use rsvp::ui::Theme;
 
 /// Speed-read a document one word at a time.
 #[derive(Debug, Parser)]
@@ -28,6 +29,10 @@ struct Cli {
     /// is still saved when you quit.
     #[arg(long)]
     no_resume: bool,
+
+    /// Colour theme [default: the config's, else default].
+    #[arg(long, value_name = "NAME", value_parser = clap::builder::PossibleValuesParser::new(Theme::NAMES))]
+    theme: Option<String>,
 
     /// Config file [default: $XDG_CONFIG_HOME/rsvp/config.toml].
     #[arg(long, value_name = "PATH")]
@@ -174,7 +179,12 @@ fn main() -> anyhow::Result<()> {
 
     // `init` also installs a panic hook that restores the terminal first.
     let mut terminal = ratatui::try_init().context("could not set up the terminal")?;
-    let result = rsvp::app::run(&mut terminal, &mut player, &config.theme(), message);
+    let result = rsvp::app::run(
+        &mut terminal,
+        &mut player,
+        &config.theme(cli.theme.as_deref()),
+        message,
+    );
     ratatui::restore();
 
     // Save the place; a document read to the end starts over next time.
@@ -271,6 +281,13 @@ mod tests {
             resume_message(Found::Percent, 7),
             "resumed near 7% (file changed)"
         );
+    }
+
+    #[test]
+    fn theme_flag_accepts_only_built_in_names() {
+        let cli = Cli::try_parse_from(["rsvp", "a.txt", "--theme", "gruvbox"]).unwrap();
+        assert_eq!(cli.theme.as_deref(), Some("gruvbox"));
+        assert!(Cli::try_parse_from(["rsvp", "a.txt", "--theme", "neon"]).is_err());
     }
 
     #[test]
