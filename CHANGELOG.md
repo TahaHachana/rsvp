@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 (2026-12-01)
 
 - Every document has a table of contents: a PDF's bookmarks when it has
   them, otherwise its headings.
