@@ -112,21 +112,91 @@ pub struct Document {
     pub paragraphs: Vec<usize>,
     /// `(unit index, level, text)` for each heading.
     pub headings: Vec<(usize, u8, String)>,
+    /// The table of contents, sorted by unit: the headings, or a parser's
+    /// better source such as PDF bookmarks.
+    pub toc: Vec<Section>,
     pub source: SourceMeta,
+}
+
+/// One table-of-contents entry: where a section starts.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Section {
+    pub unit: usize,
+    pub level: u8,
+    pub title: String,
+}
+
+/// The chapter a unit is in: its 1-based number, how many chapters there
+/// are, and its table-of-contents entry.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Chapter<'a> {
+    pub number: usize,
+    pub total: usize,
+    pub section: &'a Section,
 }
 
 impl Document {
     /// A document from parsed units. Builds the sentence, paragraph and
-    /// heading index once, here, so every seek is a binary search.
+    /// heading index once, here, so every seek is a binary search. The
+    /// table of contents comes from the headings.
     pub fn new(units: Vec<Unit>, source: SourceMeta) -> Self {
         let index = crate::normalize::build_index(&units);
+        let toc = index
+            .headings
+            .iter()
+            .map(|(unit, level, title)| Section {
+                unit: *unit,
+                level: *level,
+                title: title.clone(),
+            })
+            .collect();
         Self {
             units,
             sentences: index.sentences,
             paragraphs: index.paragraphs,
             headings: index.headings,
+            toc,
             source,
         }
+    }
+
+    /// Like [`Document::new`], with a table of contents from the parser.
+    /// An empty `toc` keeps the one built from headings.
+    pub fn with_toc(units: Vec<Unit>, source: SourceMeta, mut toc: Vec<Section>) -> Self {
+        let mut doc = Self::new(units, source);
+        if !toc.is_empty() {
+            toc.sort_by_key(|s| s.unit);
+            doc.toc = toc;
+        }
+        doc
+    }
+
+    /// Indices into `toc` of the chapters: the entries at the smallest
+    /// level present (level 1 normally, 2 if the top headings are `##`).
+    pub fn chapter_indices(&self) -> Vec<usize> {
+        let Some(top) = self.toc.iter().map(|s| s.level).min() else {
+            return Vec::new();
+        };
+        (0..self.toc.len())
+            .filter(|&i| self.toc[i].level == top)
+            .collect()
+    }
+
+    /// Index into `toc` of the last entry starting at or before unit `pos`.
+    pub fn section_at(&self, pos: usize) -> Option<usize> {
+        self.toc.partition_point(|s| s.unit <= pos).checked_sub(1)
+    }
+
+    /// The chapter unit `pos` is in, or `None` before the first chapter.
+    pub fn chapter_at(&self, pos: usize) -> Option<Chapter<'_>> {
+        let chapters = self.chapter_indices();
+        let n = chapters.partition_point(|&i| self.toc[i].unit <= pos);
+        let i = n.checked_sub(1)?;
+        Some(Chapter {
+            number: i + 1,
+            total: chapters.len(),
+            section: &self.toc[chapters[i]],
+        })
     }
 }
 
@@ -255,6 +325,66 @@ mod tests {
             Unit::Break(QuoteEnd), // unbalanced: stays at 0
         ];
         assert_eq!(quote_depths(&units), [0, 1, 1, 2, 2, 1, 1, 0, 0, 0]);
+    }
+
+    fn sections(entries: &[(usize, u8, &str)]) -> Vec<Section> {
+        entries
+            .iter()
+            .map(|&(unit, level, title)| Section {
+                unit,
+                level,
+                title: title.into(),
+            })
+            .collect()
+    }
+
+    fn doc_with(toc: &[(usize, u8, &str)]) -> Document {
+        let units = vec![Unit::Break(BreakKind::Paragraph); 30];
+        Document::with_toc(
+            units,
+            SourceMeta::new(None, Format::Pdf, b""),
+            sections(toc),
+        )
+    }
+
+    #[test]
+    fn toc_defaults_to_the_headings() {
+        let units = crate::parse::markdown::units(
+            "# One\n\ntext\n\n## Sub\n\nmore",
+            &crate::normalize::NormalizeOptions::default(),
+        );
+        let doc = Document::new(units, SourceMeta::new(None, Format::Markdown, b""));
+        assert_eq!(doc.toc, sections(&[(0, 1, "One"), (4, 2, "Sub")]));
+        // An empty parser TOC keeps the headings.
+        let again = Document::with_toc(doc.units.clone(), doc.source.clone(), vec![]);
+        assert_eq!(again.toc, doc.toc);
+    }
+
+    #[test]
+    fn with_toc_sorts_entries() {
+        let doc = doc_with(&[(20, 1, "B"), (5, 1, "A")]);
+        assert_eq!(doc.toc, sections(&[(5, 1, "A"), (20, 1, "B")]));
+    }
+
+    #[test]
+    fn chapters_are_the_top_level_entries() {
+        let doc = doc_with(&[
+            (2, 2, "Preface"),
+            (5, 2, "Ch 1"),
+            (8, 3, "1.1"),
+            (20, 2, "Ch 2"),
+        ]);
+        assert_eq!(doc.chapter_indices(), [0, 1, 3], "level 2 is the top here");
+        assert_eq!(doc.chapter_at(0), None, "before the first chapter");
+        let ch = doc.chapter_at(9).unwrap();
+        assert_eq!(
+            (ch.number, ch.total, ch.section.title.as_str()),
+            (2, 3, "Ch 1")
+        );
+        assert_eq!(doc.chapter_at(25).unwrap().number, 3);
+        assert_eq!(doc.section_at(9), Some(2));
+        assert_eq!(doc.section_at(1), None);
+        assert!(doc_with(&[]).chapter_indices().is_empty());
     }
 
     #[test]

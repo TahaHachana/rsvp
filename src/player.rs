@@ -17,7 +17,7 @@
 use std::time::{Duration, Instant};
 
 use crate::blocks::{self, BlockSettings, Policy, SKIP_PLACEHOLDER};
-use crate::model::{quote_depths, Block, BlockKind, BreakKind, Document, Unit};
+use crate::model::{quote_depths, Block, BlockKind, BreakKind, Chapter, Document, Unit};
 use crate::normalize::{seek_back, seek_forward};
 use crate::timing::{self, Timing};
 
@@ -279,7 +279,7 @@ impl Player {
             (Seek::Paragraph, true) => seek_forward(&self.doc.paragraphs, self.pos),
             (Seek::Paragraph, false) => seek_back(&self.doc.paragraphs, self.pos),
             (Seek::Heading, _) => {
-                let starts: Vec<usize> = self.doc.headings.iter().map(|h| h.0).collect();
+                let starts: Vec<usize> = self.doc.toc.iter().map(|s| s.unit).collect();
                 if forward {
                     seek_forward(&starts, self.pos)
                 } else {
@@ -405,21 +405,32 @@ impl Player {
         timing::base(self.wpm).mul_f64(factor)
     }
 
-    /// Titles of the headings the current unit is under, outermost first:
-    /// the last heading of each level above, dropping deeper ones whenever a
-    /// shallower heading starts a new section.
-    pub fn heading_path(&self) -> Vec<&str> {
+    /// Titles of the table-of-contents sections the current unit is in,
+    /// outermost first: the last entry of each level above, dropping deeper
+    /// ones whenever a shallower entry starts a new section.
+    pub fn section_path(&self) -> Vec<&str> {
         let mut path: Vec<(u8, &str)> = Vec::new();
-        for (index, level, text) in &self.doc.headings {
-            if *index > self.pos {
+        for section in &self.doc.toc {
+            if section.unit > self.pos {
                 break;
             }
-            while path.last().is_some_and(|(l, _)| l >= level) {
+            while path.last().is_some_and(|(l, _)| *l >= section.level) {
                 path.pop();
             }
-            path.push((*level, text));
+            path.push((section.level, &section.title));
         }
         path.into_iter().map(|(_, t)| t).collect()
+    }
+
+    /// Index into the table of contents of the section the current unit is
+    /// in, if any.
+    pub fn current_section(&self) -> Option<usize> {
+        self.doc.section_at(self.pos)
+    }
+
+    /// The chapter the current unit is in, if any.
+    pub fn chapter(&self) -> Option<Chapter<'_>> {
+        self.doc.chapter_at(self.pos)
     }
 
     /// Sets the speed, clamped to `MIN_WPM..=MAX_WPM`. The current step
@@ -1320,7 +1331,7 @@ mod tests {
     }
 
     #[test]
-    fn heading_path_tracks_sections() {
+    fn section_path_tracks_sections() {
         let units = crate::parse::markdown::units(
             "# Book\n\nA\n\n## Ch 1\n\nB\n\n### Sec\n\nC\n\n## Ch 2\n\nD",
             &crate::normalize::NormalizeOptions::default(),
@@ -1336,13 +1347,13 @@ mod tests {
                 .position(|u| matches!(u, Unit::Word(w) if w.text == word))
                 .unwrap();
             p.jump_to(i, t0);
-            p.heading_path().join(" › ")
+            p.section_path().join(" › ")
         };
         assert_eq!(at(&mut p, "A"), "Book");
         assert_eq!(at(&mut p, "B"), "Book › Ch 1");
         assert_eq!(at(&mut p, "C"), "Book › Ch 1 › Sec");
         assert_eq!(at(&mut p, "D"), "Book › Ch 2", "Sec is dropped");
-        assert!(player(vec![word("aaaa")]).heading_path().is_empty());
+        assert!(player(vec![word("aaaa")]).section_path().is_empty());
     }
 
     #[test]

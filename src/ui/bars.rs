@@ -35,7 +35,7 @@ pub fn render_top(player: &Player, area: Rect, buf: &mut Buffer, theme: &Theme) 
         .as_deref()
         .and_then(|p| p.file_name())
         .map_or_else(|| "stdin".to_owned(), |n| n.to_string_lossy().into_owned());
-    let path = player.heading_path().join(PATH_SEPARATOR);
+    let path = player.section_path().join(PATH_SEPARATOR);
     let width = usize::from(area.width);
     let text = if path.is_empty() {
         format!(" {file}")
@@ -221,7 +221,7 @@ mod tests {
     }
 
     #[test]
-    fn top_bar_shows_file_and_heading_path() {
+    fn top_bar_shows_file_and_section_path() {
         let mut p = md_player("# Ch. 3\n\n## Ownership\n\nText", Some("/books/rust.md"));
         assert_eq!(top(&p, 80), " rust.md · Ch. 3");
         p.jump_to(4, Instant::now());
@@ -230,7 +230,7 @@ mod tests {
     }
 
     #[test]
-    fn long_heading_path_is_cut_from_the_left() {
+    fn long_section_path_is_cut_from_the_left() {
         let mut p = md_player(
             "# A very long book title\n\n## An even longer chapter title\n\nText",
             Some("b.md"),

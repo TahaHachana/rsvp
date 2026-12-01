@@ -2,7 +2,7 @@
   "version": 18,
   "metadata": {
     "instance_id": "1a84e620-4c2b-4972-a2c7-6f33852a3bd8",
-    "saved_at": "2026-12-01T13:47:09.861546883Z",
+    "saved_at": "2026-12-01T15:46:03.278349295Z",
     "writer_version": "0.13.1",
     "writer_commit": "31c784413e00e53dcedce69f3b1d89e34d6db22d"
   },
@@ -54,6 +54,29 @@
       },
       {
         "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
+        "card_number": 36,
+        "column_id": "4b466377-7407-4627-a464-6ff83657f01b",
+        "completed_at": null,
+        "created_at": "2026-12-01T15:44:58.330235463Z",
+        "description": "Readers of real books get lost: show where they are (section path, chapter n/total, chapter time left), pause at each new chapter, and let them jump via a table of contents. PDFs use their bookmarks; other documents use headings. Plan: ~/.claude/plans/looks-good-so-far-lexical-kitten-*.md",
+        "due_date": null,
+        "id": "cd16eba7-9677-43d5-b56d-c8b5adbee92a",
+        "labels": [
+          "M6",
+          "milestone"
+        ],
+        "points": null,
+        "position": 0,
+        "prefix": "RSVP",
+        "priority": "Medium",
+        "sprint_id": null,
+        "sprint_logs": [],
+        "status": "Todo",
+        "title": "M6: Sections and table of contents",
+        "updated_at": "2026-12-01T15:44:58.330235463Z"
+      },
+      {
+        "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
         "card_number": 3,
         "column_id": "f19ac126-fdbe-4745-a184-62d86e322fd1",
         "completed_at": "2026-11-30T19:58:09.084255563Z",
@@ -73,6 +96,28 @@
         "status": "Done",
         "title": "Core types in model.rs",
         "updated_at": "2026-11-30T19:58:09.084255526Z"
+      },
+      {
+        "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
+        "card_number": 38,
+        "column_id": "11beafe1-86a6-47bf-a5b9-ebc89e2f83d7",
+        "completed_at": null,
+        "created_at": "2026-12-01T15:45:11.358546180Z",
+        "description": "Generator writes book.pdf with an outline (Preface, Chapter 1 › 1.1, Chapter 2; /XYZ destinations, one mid-page). extract reads doc.outlines(); entries map to the first paragraph at or below their page/top. Check the destination y space first. Falls back to detected headings without an outline.",
+        "due_date": null,
+        "id": "76ffc3d5-baec-430c-b0e6-9ef70ab43c0d",
+        "labels": [
+          "M6"
+        ],
+        "points": null,
+        "position": 1,
+        "prefix": "RSVP",
+        "priority": "Medium",
+        "sprint_id": null,
+        "sprint_logs": [],
+        "status": "Todo",
+        "title": "PDF bookmarks as the TOC, book.pdf fixture",
+        "updated_at": "2026-12-01T15:45:11.358546180Z"
       },
       {
         "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
@@ -98,6 +143,28 @@
       },
       {
         "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
+        "card_number": 39,
+        "column_id": "11beafe1-86a6-47bf-a5b9-ebc89e2f83d7",
+        "completed_at": null,
+        "created_at": "2026-12-01T15:45:11.369145740Z",
+        "description": "Top bar: section path from the TOC plus (n/total) chapters. Bottom bar: \"42% · 300 wpm · 6m in chapter · 2h 10m left\", chapter part dropped first when narrow. Player::chapter_time_left from the remaining suffix sums.",
+        "due_date": null,
+        "id": "c5ba732c-0e6c-4a48-9f38-df3286d90b55",
+        "labels": [
+          "M6"
+        ],
+        "points": null,
+        "position": 2,
+        "prefix": "RSVP",
+        "priority": "Medium",
+        "sprint_id": null,
+        "sprint_logs": [],
+        "status": "Todo",
+        "title": "Section-aware bars and chapter time left",
+        "updated_at": "2026-12-01T15:45:11.369145740Z"
+      },
+      {
+        "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
         "card_number": 5,
         "column_id": "f19ac126-fdbe-4745-a184-62d86e322fd1",
         "completed_at": "2026-12-01T04:28:41.928220206Z",
@@ -117,6 +184,28 @@
         "status": "Done",
         "title": "Plain-text parser and stdin input",
         "updated_at": "2026-12-01T04:28:41.928220149Z"
+      },
+      {
+        "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
+        "card_number": 40,
+        "column_id": "11beafe1-86a6-47bf-a5b9-ebc89e2f83d7",
+        "completed_at": null,
+        "created_at": "2026-12-01T15:45:11.378947826Z",
+        "description": "Natural playback into a chapter start pauses on a card: \"Chapter 2 of 12 · title · Space ▸ continue\". Seeks and jumps never show it. State label \"chapter\". Config chapter_pause (default true).",
+        "due_date": null,
+        "id": "9f125e6d-1a57-4cde-818a-5128d2062829",
+        "labels": [
+          "M6"
+        ],
+        "points": null,
+        "position": 3,
+        "prefix": "RSVP",
+        "priority": "Medium",
+        "sprint_id": null,
+        "sprint_logs": [],
+        "status": "Todo",
+        "title": "Chapter pause card and chapter_pause config",
+        "updated_at": "2026-12-01T15:45:11.378947826Z"
       },
       {
         "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
@@ -142,6 +231,28 @@
       },
       {
         "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
+        "card_number": 41,
+        "column_id": "11beafe1-86a6-47bf-a5b9-ebc89e2f83d7",
+        "completed_at": null,
+        "created_at": "2026-12-01T15:45:11.389346035Z",
+        "description": "ui/toc.rs: centred list, indented by level, start % per entry, current section preselected and kept in view. j/k/↑/↓, PgUp/PgDn, Home/End, Enter jumps, t/Esc close, q quits. Holds the player while open. Help lists t.",
+        "due_date": null,
+        "id": "4e10a920-f11a-422a-8ac6-6141243e9e91",
+        "labels": [
+          "M6"
+        ],
+        "points": null,
+        "position": 4,
+        "prefix": "RSVP",
+        "priority": "Medium",
+        "sprint_id": null,
+        "sprint_logs": [],
+        "status": "Todo",
+        "title": "Table of contents overlay (t)",
+        "updated_at": "2026-12-01T15:45:11.389346035Z"
+      },
+      {
+        "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
         "card_number": 7,
         "column_id": "f19ac126-fdbe-4745-a184-62d86e322fd1",
         "completed_at": "2026-12-01T04:32:22.405790562Z",
@@ -161,6 +272,28 @@
         "status": "Done",
         "title": "Player state machine with injectable clock",
         "updated_at": "2026-12-01T04:32:22.405790501Z"
+      },
+      {
+        "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
+        "card_number": 42,
+        "column_id": "11beafe1-86a6-47bf-a5b9-ebc89e2f83d7",
+        "completed_at": null,
+        "created_at": "2026-12-01T15:45:11.401009695Z",
+        "description": "Acceptance: book.pdf TOC titles/levels map to the right words; playback stops on the Chapter 2 card; t → 1.1 → Enter lands there. Spec gets a Sections subsection, t key, chapter_pause key, bar updates and the criterion. Real-binary check of book.pdf and sample.md.",
+        "due_date": null,
+        "id": "8e182a55-2fff-4ad8-abf2-3c0782dcb9cc",
+        "labels": [
+          "M6"
+        ],
+        "points": null,
+        "position": 5,
+        "prefix": "RSVP",
+        "priority": "Medium",
+        "sprint_id": null,
+        "sprint_logs": [],
+        "status": "Todo",
+        "title": "Sections acceptance test and spec",
+        "updated_at": "2026-12-01T15:45:11.401009695Z"
       },
       {
         "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
@@ -804,6 +937,28 @@
         "status": "Done",
         "title": "Progress stops short of 100% at the end",
         "updated_at": "2026-12-01T13:47:09.861458360Z"
+      },
+      {
+        "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
+        "card_number": 37,
+        "column_id": "f19ac126-fdbe-4745-a184-62d86e322fd1",
+        "completed_at": "2026-12-01T15:46:03.278103165Z",
+        "created_at": "2026-12-01T15:45:11.347389304Z",
+        "description": "model::Section and Document::toc, filled from headings by Document::new; Document::with_toc for parsers. Chapters = entries at the smallest level present. Player::section_path, current_section, chapter; Seek::Heading uses TOC starts.",
+        "due_date": null,
+        "id": "8dda0d47-6e16-4463-bf2a-9f0f63605019",
+        "labels": [
+          "M6"
+        ],
+        "points": null,
+        "position": 35,
+        "prefix": "RSVP",
+        "priority": "Medium",
+        "sprint_id": null,
+        "sprint_logs": [],
+        "status": "Done",
+        "title": "TOC model and navigation from it",
+        "updated_at": "2026-12-01T15:46:03.278103061Z"
       }
     ],
     "columns": [
@@ -1020,6 +1175,42 @@
             "created_at": "2026-11-30T19:53:17.245344766Z",
             "source": "4a938432-605e-4841-8204-f100e9aa0ecc",
             "target": "dc7abf9b-b56c-4e43-b7d7-cda362aa03ca"
+          },
+          {
+            "archived_at": null,
+            "created_at": "2026-12-01T15:45:22.753264139Z",
+            "source": "cd16eba7-9677-43d5-b56d-c8b5adbee92a",
+            "target": "8dda0d47-6e16-4463-bf2a-9f0f63605019"
+          },
+          {
+            "archived_at": null,
+            "created_at": "2026-12-01T15:45:22.763268649Z",
+            "source": "cd16eba7-9677-43d5-b56d-c8b5adbee92a",
+            "target": "76ffc3d5-baec-430c-b0e6-9ef70ab43c0d"
+          },
+          {
+            "archived_at": null,
+            "created_at": "2026-12-01T15:45:22.771310845Z",
+            "source": "cd16eba7-9677-43d5-b56d-c8b5adbee92a",
+            "target": "c5ba732c-0e6c-4a48-9f38-df3286d90b55"
+          },
+          {
+            "archived_at": null,
+            "created_at": "2026-12-01T15:45:22.779099497Z",
+            "source": "cd16eba7-9677-43d5-b56d-c8b5adbee92a",
+            "target": "9f125e6d-1a57-4cde-818a-5128d2062829"
+          },
+          {
+            "archived_at": null,
+            "created_at": "2026-12-01T15:45:22.786500409Z",
+            "source": "cd16eba7-9677-43d5-b56d-c8b5adbee92a",
+            "target": "4e10a920-f11a-422a-8ac6-6141243e9e91"
+          },
+          {
+            "archived_at": null,
+            "created_at": "2026-12-01T15:45:22.794442038Z",
+            "source": "cd16eba7-9677-43d5-b56d-c8b5adbee92a",
+            "target": "8e182a55-2fff-4ad8-abf2-3c0782dcb9cc"
           }
         ]
       }
@@ -1059,11 +1250,16 @@
         "color": "#e54666",
         "description": "Something that behaves wrongly in a released or merged version",
         "name": "bug"
+      },
+      {
+        "color": "#12a594",
+        "description": "Sections and table of contents",
+        "name": "M6"
       }
     ],
     "prefixes": [
       {
-        "card_counter": 35,
+        "card_counter": 42,
         "name": "rsvp",
         "sprint_counter": 0
       }
