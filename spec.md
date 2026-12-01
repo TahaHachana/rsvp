@@ -368,14 +368,14 @@ The rsvp source is MIT-licensed. PDF support uses MuPDF (`mupdf` crate), which i
 
 ### Acceptance criteria
 
-- [ ] `tests/fixtures/accept_300.txt` (300 words, 20 sentences, 4 paragraphs) at 300 WPM plays in 60–75 s with the fake clock, including punctuation pauses and the resume ramp.
-- [ ] The pivot letter stays in the same terminal column for every word.
-- [ ] A Markdown file with a fenced code block pauses on it and shows it highlighted, scrollable, with indentation intact.
-- [ ] The policy for each block type (code, table, math, image) can be set from the CLI, the config and the `b` key.
-- [ ] Quitting and reopening a file resumes at the same unit. After a small edit to the file, it resumes at the same passage.
-- [ ] A PDF with code in a monospace font gives a `Block::Code` with its line breaks kept.
-- [ ] Resizing the terminal during playback never panics.
-- [ ] `cargo clippy -- -D warnings` and `cargo test` pass.
+- [x] `tests/fixtures/accept_300.txt` (300 words, 20 sentences, 4 paragraphs) at 300 WPM plays in 60–75 s with the fake clock, including punctuation pauses and the resume ramp. *(66.2 s; `tests/acceptance.rs` › `three_hundred_words_at_300_wpm_take_60_to_75_seconds`)*
+- [x] The pivot letter stays in the same terminal column for every word. *(`src/ui/reader.rs` › `pivot_stays_in_one_column_for_every_word`, at three sizes)*
+- [x] A Markdown file with a fenced code block pauses on it and shows it highlighted, scrollable, with indentation intact. *(`tests/acceptance.rs` › `fenced_code_block_pauses_and_is_highlighted_scrollable_and_indented`)*
+- [x] The policy for each block type (code, table, math, image) can be set from the CLI, the config and the `b` key. *(`src/main.rs` › `policy_flags_override_defaults`; `tests/acceptance.rs` › `every_block_policy_is_settable_from_config_and_b`)*
+- [x] Quitting and reopening a file resumes at the same unit. After a small edit to the file, it resumes at the same passage. *(`tests/acceptance.rs` › `quitting_and_reopening_resumes_at_the_same_place`; also checked on the real binary)*
+- [x] A PDF with code in a monospace font gives a `Block::Code` with its line breaks kept. *(`tests/acceptance.rs` › `pdf_monospace_code_becomes_a_code_block_with_its_lines`)*
+- [x] Resizing the terminal during playback never panics. *(`src/ui/mod.rs` › `any_size_renders_without_panicking` for every size up to 90×14, and `resizing_a_live_terminal_never_panics`)*
+- [x] `cargo clippy -- -D warnings` and `cargo test` pass, with and without the `pdf` feature (also with `--all-targets`).
 
 ### Open questions
 
