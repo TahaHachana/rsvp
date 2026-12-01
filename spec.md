@@ -377,7 +377,7 @@ The rsvp source is MIT-licensed. PDF support uses MuPDF (`mupdf` crate), which i
 - [x] Resizing the terminal during playback never panics. *(`src/ui/mod.rs` › `any_size_renders_without_panicking` for every size up to 90×14, and `resizing_a_live_terminal_never_panics`)*
 - [x] `cargo clippy -- -D warnings` and `cargo test` pass, with and without the `pdf` feature (also with `--all-targets`).
 
-### Open questions
+### Decisions on former open questions
 
-- Final name for the binary.
-- Whether `lines` mode should become the default for blocks under 5 lines.
+- **Binary name:** `rsvp`. It matches the repository and is free on crates.io, so `cargo install rsvp` would work if published.
+- **`lines` for short blocks:** not the default. Every block type keeps its configured policy whatever its length, so behaviour stays predictable. Short code can still play line by line with `--code lines`, `code = "lines"` in the config, or `b`. Worth revisiting after reading real documents.
