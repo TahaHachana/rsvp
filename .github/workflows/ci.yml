@@ -43,8 +43,10 @@ jobs:
         include:
           - { os: ubuntu-latest, pdf: true }
           - { os: ubuntu-latest, pdf: false }
+          # One macOS job only: two queued together left one waiting for a
+          # machine until GitHub cancelled it. Linux and Windows cover the
+          # build without PDF.
           - { os: macos-latest, pdf: true }
-          - { os: macos-latest, pdf: false }
           # MuPDF's build needs extra setup on Windows; PDF support there
           # is not tested yet.
           - { os: windows-latest, pdf: false }

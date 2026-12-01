@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.1 (2026-12-01)
 
 - PDF support no longer needs the fontconfig development files to build:
   rsvp now builds only the parts of MuPDF it uses (text extraction and the
