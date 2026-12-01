@@ -2,7 +2,7 @@
   "version": 18,
   "metadata": {
     "instance_id": "1a84e620-4c2b-4972-a2c7-6f33852a3bd8",
-    "saved_at": "2026-12-01T13:35:46.660671620Z",
+    "saved_at": "2026-12-01T13:47:09.861546883Z",
     "writer_version": "0.13.1",
     "writer_commit": "31c784413e00e53dcedce69f3b1d89e34d6db22d"
   },
@@ -782,6 +782,28 @@
         "status": "Done",
         "title": "M5: PDF",
         "updated_at": "2026-12-01T13:35:46.660584710Z"
+      },
+      {
+        "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
+        "card_number": 35,
+        "column_id": "f19ac126-fdbe-4745-a184-62d86e322fd1",
+        "completed_at": "2026-12-01T13:47:09.861458406Z",
+        "created_at": "2026-12-01T13:46:36.769144643Z",
+        "description": "Reported on 0.1.0 with tests/fixtures/sample.pdf: the bottom bar reads \"end\" but 98%, and the bar isn't full. Player::percent is pos × 100 / unit count, and the last unit is at count − 1, so it can never reach 100 (short documents show it most). Fix: report 100% once Finished.",
+        "due_date": null,
+        "id": "ecfe848f-a820-4045-904b-673982747548",
+        "labels": [
+          "bug"
+        ],
+        "points": null,
+        "position": 34,
+        "prefix": "RSVP",
+        "priority": "Medium",
+        "sprint_id": null,
+        "sprint_logs": [],
+        "status": "Done",
+        "title": "Progress stops short of 100% at the end",
+        "updated_at": "2026-12-01T13:47:09.861458360Z"
       }
     ],
     "columns": [
@@ -1032,11 +1054,16 @@
         "color": "#8e4ec6",
         "description": "Parent card grouping a milestone's tasks",
         "name": "milestone"
+      },
+      {
+        "color": "#e54666",
+        "description": "Something that behaves wrongly in a released or merged version",
+        "name": "bug"
       }
     ],
     "prefixes": [
       {
-        "card_counter": 34,
+        "card_counter": 35,
         "name": "rsvp",
         "sprint_counter": 0
       }

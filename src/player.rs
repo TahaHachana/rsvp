@@ -320,9 +320,14 @@ impl Player {
     }
 
     /// How far through the document the current unit is, 0–100, measured
-    /// in units. [`Player::jump_to_percent`] is its inverse.
+    /// in units. [`Player::jump_to_percent`] is its inverse. A finished
+    /// document is 100%: the last unit's index is one less than the unit
+    /// count, so the count alone never gets there.
     pub fn percent(&self) -> u8 {
         let len = self.doc.units.len();
+        if self.state == State::Finished && len > 0 {
+            return 100;
+        }
         if len == 0 {
             return 0;
         }
@@ -1365,6 +1370,20 @@ mod tests {
         assert_eq!((p.state(), p.next_deadline()), (State::InBlock, None));
         p.release(t0);
         assert_eq!(p.state(), State::InBlock);
+    }
+
+    #[test]
+    fn progress_reaches_100_percent_at_the_end() {
+        let t0 = Instant::now();
+        // Trailing hidden breaks too: the last shown unit is not the last unit.
+        let mut p = player(vec![word("aaaa"), word("bbbb"), word("cccc"), para()]);
+        p.play(t0);
+        run_until(&mut p, t0, State::Finished, 10);
+        assert_eq!(p.state(), State::Finished);
+        assert_eq!(p.percent(), 100);
+        // Seeking back from the end shows real progress again.
+        p.seek(Seek::Word, false, t0);
+        assert!(p.percent() < 100);
     }
 
     #[test]
