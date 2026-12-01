@@ -147,6 +147,12 @@ The player is a state machine driven by a monotonic clock, separate from renderi
 
 `Playing` → `Paused` (user) · `Playing` → `InBlock` (a block with `pause`/`timed` policy) → `Playing` (resume or timer) · any state → `Peek` (context view) → previous state · `Playing` → `Finished` at the end of the document.
 
+- The player starts `Paused` on the first shown unit (`Finished` if the document has none). Paragraph, section and quote markers are never on screen; playback steps over them.
+- Resuming replays the current unit with its full time and restarts the speed ramp.
+- WPM is clamped to 50–2000. A WPM change applies from the next unit; the one on screen keeps its deadline.
+- At the end, the last unit stays on screen and `Space` does nothing.
+- The player reads no clock: every time-dependent call takes `now`, so tests drive it with exact instants.
+
 ### Timing
 
 Base interval = `base = 60_000 / wpm` ms. A word's display time is:
@@ -171,7 +177,7 @@ Other units:
 - `Break(Paragraph | Section | QuoteStart | QuoteEnd)`: no display time of its own. Paragraph and section pauses are charged to the preceding word through the `break` term.
 - `Block`: timed by its policy (spec › Block handling), not by this formula.
 
-All factors live in config (`[timing]`), including the length factors. WPM is at least 1. The ramp-up stops a resume from feeling abrupt. Scheduling uses `Instant` deadlines, not accumulated sleeps, so timing doesn't drift.
+All factors live in config (`[timing]`), including the length factors. WPM is at least 1. The ramp-up stops a resume from feeling abrupt. Scheduling uses `Instant` deadlines, not accumulated sleeps, so timing doesn't drift: each deadline counts from the previous one, not from when the tick ran. At most one unit advances per tick, so every unit is on screen for at least one frame, and after a stall longer than 250 ms (a suspended laptop) the next unit is timed from now instead of racing to catch up.
 
 ### ORP
 
