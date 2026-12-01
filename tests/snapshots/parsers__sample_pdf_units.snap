@@ -2,12 +2,6 @@
 source: tests/parsers.rs
 expression: "common::dump(&doc.units)"
 ---
-word "RSVP" orp=1
-word "Sample" orp=2
-word "Book" orp=1
-break Paragraph
-word "1" orp=0
-break Paragraph
 word "Getting" orp=2
 word "Started" orp=2
 break Paragraph
@@ -79,12 +73,6 @@ word "next" orp=1
 word "one" orp=1
 word "replaces" orp=2
 word "it." orp=1 Sentence
-break Paragraph
-word "RSVP" orp=1
-word "Sample" orp=2
-word "Book" orp=1
-break Paragraph
-word "2" orp=0
 break Paragraph
 word "Timing" orp=2
 break Paragraph

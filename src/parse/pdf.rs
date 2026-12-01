@@ -8,11 +8,17 @@
 //! 2. [`units`] turns lines into units with plain heuristics, so it can be
 //!    tested with hand-made lines.
 //!
+//! Running headers, footers and page numbers are dropped first: text that
+//! repeats at the same height near the top or bottom of most pages, and a
+//! lone page number near either edge.
+//!
 //! Paragraphs break on a vertical gap over 1.5 × the typical line spacing,
 //! on a change of font size or between monospace and proportional text,
 //! and at a page break only if the last line ended a sentence. A word
 //! hyphenated at the end of a line is joined when the next line starts in
 //! lowercase.
+
+use std::collections::{HashMap, HashSet};
 
 use mupdf::{Document, TextPageFlags};
 
@@ -24,6 +30,18 @@ const SIZE_TOLERANCE: f32 = 1.0;
 
 /// A gap between baselines over this many line spacings breaks a paragraph.
 const PARAGRAPH_GAP: f32 = 1.5;
+
+/// Running headers and footers are looked for in this share of the page
+/// height at the top and at the bottom.
+const HEADER_BAND: f32 = 0.15;
+
+/// Lone page numbers are looked for in this share of the page height at
+/// the top and at the bottom.
+const PAGE_NUMBER_BAND: f32 = 0.10;
+
+/// Lines whose baselines are this close (in points) count as the same
+/// height when looking for running headers.
+const SAME_HEIGHT: f32 = 2.0;
 
 /// One line of text on a page, with the position and font of its first
 /// character. `y` is the baseline and grows downward, as in MuPDF.
@@ -97,9 +115,10 @@ pub fn extract(bytes: &[u8]) -> Result<Vec<Line>, ParseError> {
 
 /// Turns lines into units: paragraphs of words separated by breaks.
 pub fn units(lines: &[Line], opts: &NormalizeOptions) -> Vec<Unit> {
-    let spacing = line_spacing(lines);
+    let lines = remove_noise(lines);
+    let spacing = line_spacing(&lines);
     let mut out = Vec::new();
-    for paragraph in paragraphs(lines, spacing) {
+    for paragraph in paragraphs(&lines, spacing) {
         let words = normalize::words(&join(&paragraph), InlineStyle::default(), opts);
         if words.is_empty() {
             continue;
@@ -110,6 +129,69 @@ pub fn units(lines: &[Line], opts: &NormalizeOptions) -> Vec<Unit> {
         out.extend(words.into_iter().map(Unit::Word));
     }
     out
+}
+
+/// Drops running headers and footers, and lone page numbers.
+fn remove_noise(lines: &[Line]) -> Vec<Line> {
+    let pages: HashSet<usize> = lines.iter().map(|l| l.page).collect();
+    // Which pages each (text, height) appears on, near the top or bottom.
+    let mut seen: HashMap<(String, i32), HashSet<usize>> = HashMap::new();
+    for line in lines.iter().filter(|l| in_band(l, HEADER_BAND)) {
+        seen.entry(header_key(line)).or_default().insert(line.page);
+    }
+    let repeated = |line: &Line| {
+        if !in_band(line, HEADER_BAND) {
+            return false;
+        }
+        let (text, bucket) = header_key(line);
+        // Look in the neighbouring height buckets too, for rounding.
+        let on_pages: HashSet<usize> = (bucket - 1..=bucket + 1)
+            .filter_map(|b| seen.get(&(text.clone(), b)))
+            .flatten()
+            .copied()
+            .collect();
+        on_pages.len() >= 2 && on_pages.len() * 2 > pages.len()
+    };
+    lines
+        .iter()
+        .filter(|l| !repeated(l) && !(is_page_number(&l.text) && in_band(l, PAGE_NUMBER_BAND)))
+        .cloned()
+        .collect()
+}
+
+/// Whether a line sits in the top or bottom `share` of its page.
+fn in_band(line: &Line, share: f32) -> bool {
+    let band = line.page_height * share;
+    line.y <= band || line.y >= line.page_height - band
+}
+
+/// What a running header is recognised by: its text with digits blanked
+/// (so "Page 3" matches "Page 4"), and its height in buckets of
+/// [`SAME_HEIGHT`] points.
+fn header_key(line: &Line) -> (String, i32) {
+    let text: String = line
+        .text
+        .trim()
+        .chars()
+        .map(|c| if c.is_ascii_digit() { '#' } else { c })
+        .collect();
+    (text, (line.y / SAME_HEIGHT).round() as i32)
+}
+
+/// A page number on its own: digits or lowercase roman numerals, maybe
+/// with "Page"/"page" before, or dashes around (`- 3 -`).
+fn is_page_number(text: &str) -> bool {
+    let text = text
+        .trim()
+        .trim_matches(|c: char| c == '-' || c == '–' || c.is_whitespace());
+    let number = text
+        .strip_prefix("Page ")
+        .or_else(|| text.strip_prefix("page "))
+        .unwrap_or(text)
+        .trim();
+    !number.is_empty()
+        && (number.chars().all(|c| c.is_ascii_digit())
+            || (number.len() <= 6 && number.chars().all(|c| "ivxlc".contains(c))))
 }
 
 /// The typical distance between consecutive baselines: the lower median
@@ -321,6 +403,90 @@ mod tests {
         }
         for text in ["no", "mid,", "trail-"] {
             assert!(!ends_sentence(text), "{text}");
+        }
+    }
+
+    /// `text` at height `y` on `page` of a 792 pt page.
+    fn on_page(page: usize, y: f32, text: &str) -> Line {
+        Line {
+            page,
+            ..line(y, text)
+        }
+    }
+
+    /// Three pages, each with a header, a body line and a footer.
+    fn three_pages(
+        header: impl Fn(usize) -> String,
+        footer: impl Fn(usize) -> String,
+    ) -> Vec<Line> {
+        (0..3)
+            .flat_map(|p| {
+                vec![
+                    on_page(p, 32.0, &header(p)),
+                    on_page(p, 300.0, &format!("Body {p}.")),
+                    on_page(p, 752.0, &footer(p)),
+                ]
+            })
+            .collect()
+    }
+
+    #[test]
+    fn running_headers_and_page_numbers_are_dropped() {
+        let lines = three_pages(|_| "The Book".to_owned(), |p| (p + 1).to_string());
+        assert_eq!(
+            parse_lines(&lines),
+            ["Body", "0.", "¶", "Body", "1.", "¶", "Body", "2."]
+        );
+    }
+
+    #[test]
+    fn numbered_headers_match_across_pages() {
+        let lines = three_pages(
+            |p| format!("Chapter 1 · page {}", p + 7),
+            |_| "© 2026 Someone".to_owned(),
+        );
+        assert_eq!(
+            parse_lines(&lines),
+            ["Body", "0.", "¶", "Body", "1.", "¶", "Body", "2."]
+        );
+    }
+
+    #[test]
+    fn text_on_few_pages_or_in_the_body_is_kept() {
+        // A header on only one of three pages is real text.
+        let mut lines = three_pages(|_| String::new(), |_| String::new());
+        lines.retain(|l| !l.text.is_empty());
+        lines.insert(0, on_page(0, 32.0, "Preface"));
+        assert_eq!(parse_lines(&lines)[0], "Preface");
+
+        // The same line repeated mid-page on every page stays: only the
+        // top and bottom bands are searched.
+        let lines: Vec<Line> = (0..3).map(|p| on_page(p, 400.0, "Signature:")).collect();
+        assert_eq!(
+            parse_lines(&lines)
+                .iter()
+                .filter(|t| *t == "Signature:")
+                .count(),
+            3
+        );
+
+        // A number in the body is not a page number.
+        assert_eq!(parse_lines(&[on_page(0, 400.0, "42")]), ["42"]);
+    }
+
+    #[test]
+    fn lone_page_number_is_dropped_even_on_one_page() {
+        let lines = [on_page(0, 300.0, "Only page."), on_page(0, 760.0, "- 1 -")];
+        assert_eq!(parse_lines(&lines), ["Only", "page."]);
+    }
+
+    #[test]
+    fn page_number_shapes() {
+        for text in ["7", " 12 ", "iv", "Page 3", "page 10", "- 5 -", "– xii –"] {
+            assert!(is_page_number(text), "{text}");
+        }
+        for text in ["", "Chapter 1", "3.14", "Page", "invalid", "12a"] {
+            assert!(!is_page_number(text), "{text}");
         }
     }
 
