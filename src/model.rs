@@ -116,14 +116,15 @@ pub struct Document {
 }
 
 impl Document {
-    /// A document with an empty index. The sentence, paragraph and heading
-    /// index is built once after parsing (RSVP-19).
+    /// A document from parsed units. Builds the sentence, paragraph and
+    /// heading index once, here, so every seek is a binary search.
     pub fn new(units: Vec<Unit>, source: SourceMeta) -> Self {
+        let index = crate::normalize::build_index(&units);
         Self {
             units,
-            sentences: Vec::new(),
-            paragraphs: Vec::new(),
-            headings: Vec::new(),
+            sentences: index.sentences,
+            paragraphs: index.paragraphs,
+            headings: index.headings,
             source,
         }
     }

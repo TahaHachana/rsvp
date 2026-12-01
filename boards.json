@@ -1,8 +1,8 @@
 {
   "version": 18,
   "metadata": {
-    "instance_id": "e04220e0-ed0e-4ddf-9907-adb196a6e54e",
-    "saved_at": "2026-12-01T06:31:14.219047729Z",
+    "instance_id": "1a84e620-4c2b-4972-a2c7-6f33852a3bd8",
+    "saved_at": "2026-12-01T12:45:08.781024821Z",
     "writer_version": "0.13.1",
     "writer_commit": "31c784413e00e53dcedce69f3b1d89e34d6db22d"
   },
@@ -408,16 +408,15 @@
       },
       {
         "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
-        "card_number": 18,
-        "column_id": "11beafe1-86a6-47bf-a5b9-ebc89e2f83d7",
-        "completed_at": null,
-        "created_at": "2026-11-30T19:52:45.228343127Z",
-        "description": "Document index, sentence/paragraph/heading seek, peek, percentage jump, progress bar. See spec.md › Navigation.",
+        "card_number": 19,
+        "column_id": "f19ac126-fdbe-4745-a184-62d86e322fd1",
+        "completed_at": "2026-12-01T12:38:26.681354529Z",
+        "created_at": "2026-11-30T19:52:45.237739182Z",
+        "description": "Build `sentences`, `paragraphs` and `headings` once after normalizing, so every seek is a binary search. Unit tests on fixtures.",
         "due_date": null,
-        "id": "d45f77a2-ef77-49f1-8216-1df3b21067fa",
+        "id": "57c8ec01-2e4f-4bac-8436-ca5472a3edaa",
         "labels": [
-          "M3",
-          "milestone"
+          "M3"
         ],
         "points": null,
         "position": 17,
@@ -425,19 +424,19 @@
         "priority": "Medium",
         "sprint_id": null,
         "sprint_logs": [],
-        "status": "Todo",
-        "title": "M3: Navigation",
-        "updated_at": "2026-11-30T19:52:45.228343127Z"
+        "status": "Done",
+        "title": "Document index",
+        "updated_at": "2026-12-01T12:38:26.681354425Z"
       },
       {
         "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
-        "card_number": 19,
-        "column_id": "11beafe1-86a6-47bf-a5b9-ebc89e2f83d7",
-        "completed_at": null,
-        "created_at": "2026-11-30T19:52:45.237739182Z",
-        "description": "Build `sentences`, `paragraphs` and `headings` once after normalizing, so every seek is a binary search. Unit tests on fixtures.",
+        "card_number": 20,
+        "column_id": "f19ac126-fdbe-4745-a184-62d86e322fd1",
+        "completed_at": "2026-12-01T12:39:40.947422158Z",
+        "created_at": "2026-11-30T19:52:45.247753713Z",
+        "description": "←/→ word, Shift+←/→ sentence, [/] paragraph, {/} heading. Seeking while playing keeps playing and restarts the ramp; seeking into a block opens it by its policy. Player tests.",
         "due_date": null,
-        "id": "57c8ec01-2e4f-4bac-8436-ca5472a3edaa",
+        "id": "3c2a1fdd-4e56-44d8-a7c2-c494b72ade0b",
         "labels": [
           "M3"
         ],
@@ -447,19 +446,19 @@
         "priority": "Medium",
         "sprint_id": null,
         "sprint_logs": [],
-        "status": "Todo",
-        "title": "Document index",
-        "updated_at": "2026-11-30T19:52:45.237739182Z"
+        "status": "Done",
+        "title": "Seek keys",
+        "updated_at": "2026-12-01T12:39:40.947422026Z"
       },
       {
         "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
-        "card_number": 20,
-        "column_id": "11beafe1-86a6-47bf-a5b9-ebc89e2f83d7",
-        "completed_at": null,
-        "created_at": "2026-11-30T19:52:45.247753713Z",
-        "description": "←/→ word, Shift+←/→ sentence, [/] paragraph, {/} heading. Seeking while playing keeps playing and restarts the ramp; seeking into a block opens it by its policy. Player tests.",
+        "card_number": 21,
+        "column_id": "f19ac126-fdbe-4745-a184-62d86e322fd1",
+        "completed_at": "2026-12-01T12:40:50.615414721Z",
+        "created_at": "2026-11-30T19:52:45.256630023Z",
+        "description": "Input mode shown in the bottom bar; Esc cancels. --from PERCENT on the CLI uses the same code path.",
         "due_date": null,
-        "id": "3c2a1fdd-4e56-44d8-a7c2-c494b72ade0b",
+        "id": "b50e532a-7cc5-4b9b-8621-7660e21ebc87",
         "labels": [
           "M3"
         ],
@@ -469,19 +468,19 @@
         "priority": "Medium",
         "sprint_id": null,
         "sprint_logs": [],
-        "status": "Todo",
-        "title": "Seek keys",
-        "updated_at": "2026-11-30T19:52:45.247753713Z"
+        "status": "Done",
+        "title": "Percentage jump (g + digits + Enter) and --from",
+        "updated_at": "2026-12-01T12:40:50.615414667Z"
       },
       {
         "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
-        "card_number": 21,
-        "column_id": "11beafe1-86a6-47bf-a5b9-ebc89e2f83d7",
-        "completed_at": null,
-        "created_at": "2026-11-30T19:52:45.256630023Z",
-        "description": "Input mode shown in the bottom bar; Esc cancels. --from PERCENT on the CLI uses the same code path.",
+        "card_number": 22,
+        "column_id": "f19ac126-fdbe-4745-a184-62d86e322fd1",
+        "completed_at": "2026-12-01T12:42:39.833317476Z",
+        "created_at": "2026-11-30T19:52:45.264199104Z",
+        "description": "`p` enters Peek from any state: the current paragraph as wrapped text with the current word highlighted, playback paused. Esc or p returns to the previous state.",
         "due_date": null,
-        "id": "b50e532a-7cc5-4b9b-8621-7660e21ebc87",
+        "id": "3bac1701-ad8a-4738-b983-6e2b434a28d1",
         "labels": [
           "M3"
         ],
@@ -491,19 +490,19 @@
         "priority": "Medium",
         "sprint_id": null,
         "sprint_logs": [],
-        "status": "Todo",
-        "title": "Percentage jump (g + digits + Enter) and --from",
-        "updated_at": "2026-11-30T19:52:45.256630023Z"
+        "status": "Done",
+        "title": "Peek view",
+        "updated_at": "2026-12-01T12:42:39.833317439Z"
       },
       {
         "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
-        "card_number": 22,
-        "column_id": "11beafe1-86a6-47bf-a5b9-ebc89e2f83d7",
-        "completed_at": null,
-        "created_at": "2026-11-30T19:52:45.264199104Z",
-        "description": "`p` enters Peek from any state: the current paragraph as wrapped text with the current word highlighted, playback paused. Esc or p returns to the previous state.",
+        "card_number": 23,
+        "column_id": "f19ac126-fdbe-4745-a184-62d86e322fd1",
+        "completed_at": "2026-12-01T12:45:03.483033047Z",
+        "created_at": "2026-11-30T19:52:45.271689301Z",
+        "description": "ui/bars.rs. Top: file name and heading path (`Ch. 3 › Ownership`), dimmable. Bottom: progress bar, %, WPM, time left at current speed, state (▶ / ‖ / code). `f` hides both. TestBackend tests.",
         "due_date": null,
-        "id": "3bac1701-ad8a-4738-b983-6e2b434a28d1",
+        "id": "1331ee9d-64ce-4084-a2a8-a0975181b972",
         "labels": [
           "M3"
         ],
@@ -513,21 +512,22 @@
         "priority": "Medium",
         "sprint_id": null,
         "sprint_logs": [],
-        "status": "Todo",
-        "title": "Peek view",
-        "updated_at": "2026-11-30T19:52:45.264199104Z"
+        "status": "Done",
+        "title": "Top and bottom bars, focus mode",
+        "updated_at": "2026-12-01T12:45:03.483033007Z"
       },
       {
         "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
-        "card_number": 23,
-        "column_id": "11beafe1-86a6-47bf-a5b9-ebc89e2f83d7",
-        "completed_at": null,
-        "created_at": "2026-11-30T19:52:45.271689301Z",
-        "description": "ui/bars.rs. Top: file name and heading path (`Ch. 3 › Ownership`), dimmable. Bottom: progress bar, %, WPM, time left at current speed, state (▶ / ‖ / code). `f` hides both. TestBackend tests.",
+        "card_number": 18,
+        "column_id": "f19ac126-fdbe-4745-a184-62d86e322fd1",
+        "completed_at": "2026-12-01T12:45:08.780926794Z",
+        "created_at": "2026-11-30T19:52:45.228343127Z",
+        "description": "Document index, sentence/paragraph/heading seek, peek, percentage jump, progress bar. See spec.md › Navigation.",
         "due_date": null,
-        "id": "1331ee9d-64ce-4084-a2a8-a0975181b972",
+        "id": "d45f77a2-ef77-49f1-8216-1df3b21067fa",
         "labels": [
-          "M3"
+          "M3",
+          "milestone"
         ],
         "points": null,
         "position": 22,
@@ -535,9 +535,9 @@
         "priority": "Medium",
         "sprint_id": null,
         "sprint_logs": [],
-        "status": "Todo",
-        "title": "Top and bottom bars, focus mode",
-        "updated_at": "2026-11-30T19:52:45.271689301Z"
+        "status": "Done",
+        "title": "M3: Navigation",
+        "updated_at": "2026-12-01T12:45:08.780926756Z"
       },
       {
         "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",

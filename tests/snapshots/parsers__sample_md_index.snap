@@ -1,0 +1,47 @@
+---
+source: tests/parsers.rs
+expression: out
+---
+paragraph   0: # Reading Markdown
+paragraph   2: Rapid
+paragraph  26: # Blocks
+paragraph  28: A
+paragraph  34: [Code]
+paragraph  36: [Table]
+paragraph  38: Display
+paragraph  41: [Math]
+paragraph  43: [Image]
+paragraph  45: # Lists and quotes
+paragraph  47: Steps:
+paragraph  49: •
+paragraph  53: •
+paragraph  56: •
+paragraph  59: •
+paragraph  64: Reading
+paragraph  77: Nested
+paragraph  86: The
+paragraph  94: [Code]
+sentence   0: # Reading Markdown
+sentence   2: Rapid
+sentence  12: Inline
+sentence  26: # Blocks
+sentence  28: A
+sentence  34: [Code]
+sentence  36: [Table]
+sentence  38: Display
+sentence  41: [Math]
+sentence  43: [Image]
+sentence  45: # Lists and quotes
+sentence  47: Steps:
+sentence  49: •
+sentence  53: •
+sentence  56: •
+sentence  59: •
+sentence  64: Reading
+sentence  77: Nested
+sentence  86: The
+sentence  89: Indented
+sentence  94: [Code]
+heading   0: h1 Reading Markdown
+heading  26: h2 Blocks
+heading  45: h2 Lists and quotes

@@ -25,6 +25,10 @@ struct Cli {
     #[arg(long, default_value_t = 300)]
     wpm: u32,
 
+    /// Start this far into the document, in percent (0–100).
+    #[arg(long, value_name = "PERCENT", value_parser = clap::value_parser!(u8).range(0..=100))]
+    from: Option<u8>,
+
     /// Input format. Defaults to the file extension.
     #[arg(long, value_enum)]
     format: Option<CliFormat>,
@@ -130,6 +134,9 @@ fn main() -> anyhow::Result<()> {
         Input::Stdin => "could not read stdin".to_owned(),
     })?;
     let mut player = Player::new(doc, Timing::default(), blocks, cli.wpm);
+    if let Some(percent) = cli.from {
+        player.jump_to_percent(percent, std::time::Instant::now());
+    }
 
     // `init` also installs a panic hook that restores the terminal first.
     let mut terminal = ratatui::try_init().context("could not set up the terminal")?;
@@ -172,6 +179,15 @@ mod tests {
         assert_eq!((blocks.table, blocks.math), (Policy::Skip, Policy::Timed));
 
         assert!(Cli::try_parse_from(["rsvp", "--code", "wrap"]).is_err());
+    }
+
+    #[test]
+    fn from_flag_takes_a_percentage() {
+        let cli = Cli::try_parse_from(["rsvp", "a.txt", "--from", "42"]).unwrap();
+        assert_eq!(cli.from, Some(42));
+        assert!(Cli::try_parse_from(["rsvp", "a.txt", "--from", "101"]).is_err());
+        assert!(Cli::try_parse_from(["rsvp", "a.txt", "--from", "-1"]).is_err());
+        assert_eq!(Cli::try_parse_from(["rsvp", "a.txt"]).unwrap().from, None);
     }
 
     #[test]

@@ -75,7 +75,10 @@ pub struct Document {
 - Parsers return `Result<Document, ParseError>` and must not panic on malformed input.
 - Inline code (`` `foo` ``) stays a `Word` with `InlineStyle::Code`. Only fenced or indented code becomes `Block::Code`.
 - Words over 13 characters (grapheme clusters) may be split, each piece but the last ending in a hyphen. A word with hyphens splits at them; otherwise it splits into equal chunks of at most 10 characters. URLs and inline code are never split. This is a config option, off by default.
-- The document index is built once after parsing, so navigation is a binary search.
+- The document index is built once after parsing (in `Document::new`), so navigation is a binary search:
+  - A paragraph starts at the first word after a paragraph or section break (or at the start), and at every heading, block and list-item cue, so `[`/`]` step through a list item by item.
+  - A sentence starts at every paragraph start and at the word after one that ends a sentence (`Pause::Sentence`). A list item's sentence starts at its `•` cue.
+  - Quote markers neither start nor end anything.
 - `units` is strictly flat: no unit contains other units. A unit index is the only position used for seeking, the index and resume state.
 - Block quotes are delimited by `Break(QuoteStart)` and `Break(QuoteEnd)` markers. They may nest; the renderer tracks the depth.
 - `Pause` is detected after stripping trailing closing quotes and brackets, so `end."` and `(see above).` both count as `Sentence`.
@@ -199,19 +202,19 @@ The word is split into grapheme clusters, and the "letters" are its alphanumeric
 
 ### Navigation
 
-- Seek by word, sentence or paragraph, backward and forward, using the document index.
-- Jump to the next or previous heading, and to a percentage (`g` then digits).
-- Seeking while playing keeps playing. Seeking into a block opens it according to its policy.
-- **Peek:** shows the current paragraph as wrapped text with the current word highlighted. Playback is paused while peeking.
+- Seek by word, sentence or paragraph, backward and forward, using the document index. Seeking back goes to the start of the current sentence or paragraph if the reader is past it, otherwise to the previous one, like a media player's back button.
+- Jump to the next or previous heading, and to a percentage (`g` then digits). Percentages count units through the document, the same measure the progress bar uses; `--from PERCENT` takes the same path at startup.
+- Seeking while playing keeps playing, with the speed ramp restarted, and seeking into a block opens it according to its policy (cue first for `pause`/`timed`). Seeking while paused, from an open block, or from the end leaves the player paused at the target; a block there shows its label until Space. Word seeks step over paragraph and quote markers.
+- **Peek:** shows the current paragraph as wrapped text with the current word highlighted (accent, bold, underlined), in a centred column at most 72 wide under a `peek · p or Esc to return` title. Headings, list cues and block labels appear inline as text. A paragraph taller than the screen scrolls so the current word's line stays in the middle. Playback is paused while peeking, and only `p`, `Esc` and quitting work. Closing peek returns to the previous state: playing resumes with the current word replayed, and an open `timed` block stays open with its countdown stopped.
 
 ## TUI, keybindings, CLI and config
 
 ### Layout
 
 - **Centre:** the reading line, vertically centred, with the pivot guide marks. Block panels replace it when open.
-- **Top bar (dimmable):** file name and the current heading path, e.g. `Ch. 3 › Ownership`.
-- **Bottom bar:** progress bar, `42%`, WPM, time left at current speed, and state (`▶` / `‖` / `code`).
-- `f` toggles focus mode, which hides both bars.
+- **Top bar (dim):** file name (`stdin` for piped input) and the current heading path, e.g. ` rust.md · Ch. 3 › Ownership`. The path lists the last heading of each level above the current unit, and is cut from the left with `…` if it doesn't fit.
+- **Bottom bar:** state on the left (`▶` playing, `‖` paused, the block kind such as `code` in an open block, `peek`, `end`), a progress bar (`━` done, `─` to go), and `42% · 300 wpm · 3m 12s` on the right. Progress counts units, like the percentage jump. Time left is the remaining display time at the current WPM without the ramp; blocks count as zero, since how long they stay open is up to the reader. The `g` prompt and status messages replace the progress bar while showing.
+- `f` toggles focus mode, which hides both bars; the reader, panel and peek then use the full height, and the `g` prompt and messages show alone on the bottom row.
 - Minimum terminal size is 40×10. Smaller sizes show a resize message with the current and needed size instead of crashing. Rendering is safe at any size, down to 0×0.
 
 ### Keybindings
@@ -224,19 +227,19 @@ The word is split into grapheme clusters, and the "letters" are its alphanumeric
 | `←` / `→` | Back / forward one word (one sentence with `Shift`) |
 | `[` / `]` | Previous / next paragraph |
 | `{` / `}` | Previous / next heading |
-| `g` + digits + `Enter` | Jump to a percentage |
+| `g` + digits + `Enter` | Jump to a percentage. The prompt shows on the bottom row; up to 3 digits, over 100 means the end, `Backspace` edits, `Esc` cancels, and any other key cancels and then acts as usual |
 | `p` | Peek at the current paragraph |
 | `e` | Expand the most recently skipped block (see `skip`) |
 | `b` | On a block, switch its type to the next policy (pause → timed → lines → skip) for this session. The block restarts under the new policy at once, without the cue, and playback resumes if paused |
 | `j` / `k`, `h` / `l` | Scroll inside a block panel |
 | `f` | Focus mode |
 | `?` | Help overlay |
-| `Esc` | Close the help overlay or peek; does nothing otherwise |
+| `Esc` | Close the help overlay or peek, or cancel the `g` prompt; does nothing otherwise |
 | `q` / `Ctrl+C` | Quit from any state (saves position) |
 
 Keys depend on state: in `InBlock`, `↑`/`↓` scroll the panel, and `+`/`-` are the only WPM keys.
 
-`b` and `e` confirm what they did, or say why they did nothing, in a dim message on the bottom row for 1.5 s (e.g. `code: timed`, `no skipped block to expand`). The bottom bar (M3) will take over this role.
+`b` and `e` confirm what they did, or say why they did nothing, in a dim message for 1.5 s (e.g. `code: timed`, `no skipped block to expand`), shown in the bottom bar.
 
 ### CLI
 
@@ -323,7 +326,7 @@ src/
   blocks.rs        # block policies, timed/lines timing, block text
   parse/{mod,text,markdown,pdf}.rs
   player.rs        # state machine + clock, no terminal code
-  ui/{mod,reader,panel,bars,help}.rs
+  ui/{mod,reader,panel,peek,bars,help}.rs
 tests/fixtures/    # sample .txt, .md, .pdf
 ```
 
