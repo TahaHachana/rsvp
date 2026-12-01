@@ -94,7 +94,7 @@ impl Widget for Reader<'_> {
                 guides = false;
                 draw_block_line(block, index, area, y, buf);
             }
-            // Until the panel lands (RSVP-14), an open block shows its label.
+            // `ui::render` draws open blocks in the panel; the label is a fallback.
             View::Unit(Unit::Block(block)) | View::Placeholder(block) | View::Panel(block) => {
                 guides = false;
                 draw_centered(&format!("⟨{}⟩", block_label(block)), area, y, dim, buf);

@@ -11,7 +11,7 @@ use ratatui::widgets::{Paragraph, Wrap};
 use ratatui::Frame;
 
 use crate::model::Block;
-use crate::player::Player;
+use crate::player::{Player, View};
 
 /// Smallest terminal the reader draws in (spec › Layout). Smaller sizes
 /// show a resize message instead.
@@ -39,14 +39,29 @@ impl Default for Theme {
     }
 }
 
+/// View state that is not playback: panel scroll and prepared lines.
+#[derive(Debug, Default)]
+pub struct UiState {
+    pub panel: panel::PanelState,
+}
+
 /// Draws the whole screen for the player's current state.
-pub fn render(frame: &mut Frame, player: &Player, theme: &Theme) {
+pub fn render(frame: &mut Frame, player: &Player, ui: &mut UiState, theme: &Theme) {
     let area = frame.area();
     if area.width < MIN_WIDTH || area.height < MIN_HEIGHT {
         frame.render_widget(too_small(area), middle(area));
         return;
     }
-    frame.render_widget(reader::Reader::new(player.view(), theme), area);
+    match player.view() {
+        View::Panel(block) => {
+            ui.panel.open(player.position(), block, theme);
+            panel::render(block, area, frame.buffer_mut(), &mut ui.panel, theme);
+        }
+        view => {
+            ui.panel.close();
+            frame.render_widget(reader::Reader::new(view, theme), area);
+        }
+    }
 }
 
 fn too_small(area: Rect) -> Paragraph<'static> {
@@ -125,7 +140,8 @@ mod tests {
         for w in 0..=90 {
             for h in 0..=14 {
                 let mut t = Terminal::new(TestBackend::new(w, h)).unwrap();
-                t.draw(|f| render(f, &p, &theme)).unwrap();
+                t.draw(|f| render(f, &p, &mut UiState::default(), &theme))
+                    .unwrap();
             }
         }
     }
@@ -145,7 +161,8 @@ mod tests {
             (41, 50),
         ] {
             t.backend_mut().resize(w, h);
-            t.draw(|f| render(f, &p, &theme)).unwrap();
+            t.draw(|f| render(f, &p, &mut UiState::default(), &theme))
+                .unwrap();
         }
     }
 
@@ -153,13 +170,15 @@ mod tests {
     fn small_terminal_shows_resize_message() {
         let p = player("Hello");
         let mut t = Terminal::new(TestBackend::new(39, 10)).unwrap();
-        t.draw(|f| render(f, &p, &Theme::default())).unwrap();
+        t.draw(|f| render(f, &p, &mut UiState::default(), &Theme::default()))
+            .unwrap();
         let text = screen(&t);
         assert!(text.contains("too small"), "{text}");
         assert!(!text.contains("Hello"));
 
         let mut t = Terminal::new(TestBackend::new(40, 10)).unwrap();
-        t.draw(|f| render(f, &p, &Theme::default())).unwrap();
+        t.draw(|f| render(f, &p, &mut UiState::default(), &Theme::default()))
+            .unwrap();
         assert!(screen(&t).contains("Hello"));
     }
 

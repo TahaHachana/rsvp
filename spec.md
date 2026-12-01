@@ -137,9 +137,10 @@ Code is not read in a straight line, so it is never played word by word. Every b
 
 ### Panel details
 
-- The panel shows a title bar with the block kind, language and line count, e.g. `code · rust · 14 lines`.
-- Blocks taller than the terminal scroll with `j`/`k` or `↑`/`↓`. A scrollbar appears when needed.
-- Wide lines scroll horizontally with `h`/`l`. They are not wrapped, because wrapping breaks code.
+- The panel is centred and sized to its content, up to the full screen. Its top border shows the block kind, language and line count on the left (e.g. `code · rust · 14 lines`) and a `Space ▸` hint on the right.
+- Blocks taller than the terminal scroll with `j`/`k` or `↑`/`↓`, one line per press. A scrollbar appears on the right border when needed. Scrolling past either end is clamped, and each newly opened block starts at the top.
+- Wide lines scroll horizontally with `h`/`l`, four columns per press, with a scrollbar on the bottom border when needed. They are not wrapped, because wrapping breaks code. Tabs are expanded to 4-column stops; a wide character cut by an edge shows as spaces so columns stay aligned.
+- Code with a known language (matched by syntect's token lookup, e.g. `rust`, `rs`, `py`) is highlighted with the `base16-ocean.dark` theme, foreground colours only, so the terminal background shows through. Code without a language, or with an unknown one, is plain. Syntaxes load once, on the first highlighted block.
 - Tables render with column alignment: cells padded to their column's display width, two spaces between columns, and a `─` rule under the header. `lines` mode uses the same text. Math shows the raw TeX in v1.
 - Before a `pause` or `timed` block, the word display shows a short cue (`▸ code`) for one word interval so the stop doesn't jar. The `▸` sits on the pivot column. This can be turned off (`block_cue = false`).
 - Leaving a block with Space restarts the speed ramp, like any resume. A `timed` block that closes by itself does not: playback never stopped.

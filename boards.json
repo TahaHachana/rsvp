@@ -2,7 +2,7 @@
   "version": 18,
   "metadata": {
     "instance_id": "e04220e0-ed0e-4ddf-9907-adb196a6e54e",
-    "saved_at": "2026-12-01T06:25:14.864425809Z",
+    "saved_at": "2026-12-01T06:27:45.415787907Z",
     "writer_version": "0.13.1",
     "writer_commit": "31c784413e00e53dcedce69f3b1d89e34d6db22d"
   },
@@ -321,8 +321,8 @@
       {
         "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
         "card_number": 14,
-        "column_id": "11beafe1-86a6-47bf-a5b9-ebc89e2f83d7",
-        "completed_at": null,
+        "column_id": "f19ac126-fdbe-4745-a184-62d86e322fd1",
+        "completed_at": "2026-12-01T06:27:45.415645509Z",
         "created_at": "2026-11-30T19:52:26.914844764Z",
         "description": "ui/panel.rs. Centred bordered panel with a title bar (`code · rust · 14 lines`), syntect highlighting, j/k/↑/↓ vertical and h/l horizontal scroll, no wrapping, scrollbar when needed. Tables with column alignment; math as raw TeX. TestBackend tests.",
         "due_date": null,
@@ -331,14 +331,14 @@
           "M2"
         ],
         "points": null,
-        "position": 13,
+        "position": 12,
         "prefix": "RSVP",
         "priority": "Medium",
         "sprint_id": null,
         "sprint_logs": [],
-        "status": "Todo",
+        "status": "Done",
         "title": "Block panel",
-        "updated_at": "2026-11-30T19:52:26.914844764Z"
+        "updated_at": "2026-12-01T06:27:45.415645471Z"
       },
       {
         "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",

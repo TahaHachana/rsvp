@@ -5,11 +5,14 @@ use std::time::{Duration, Instant};
 use ratatui::crossterm::event::{self, Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 use ratatui::DefaultTerminal;
 
-use crate::player::Player;
-use crate::ui::{self, Theme};
+use crate::player::{Player, State};
+use crate::ui::{self, Theme, UiState};
 
 /// WPM change per key press.
 pub const WPM_STEP: i32 = 25;
+
+/// Columns per `h`/`l` press in a block panel.
+pub const H_SCROLL: usize = 4;
 
 /// How long to wait for input when nothing is scheduled. Any key or resize
 /// wakes the loop sooner.
@@ -21,10 +24,37 @@ pub enum Action {
     Quit,
 }
 
-/// Applies one key press to the player.
-pub fn handle_key(player: &mut Player, key: KeyEvent, now: Instant) -> Action {
+/// Applies one key press to the player and the view state.
+pub fn handle_key(player: &mut Player, ui: &mut UiState, key: KeyEvent, now: Instant) -> Action {
     if key.kind != KeyEventKind::Press {
         return Action::Continue;
+    }
+    // In an open block, arrows and hjkl scroll. Scrolling means the reader
+    // is studying the block, so a `timed` countdown stops.
+    if player.state() == State::InBlock {
+        let scrolled = match key.code {
+            KeyCode::Char('j') | KeyCode::Down => {
+                ui.panel.scroll_down(1);
+                true
+            }
+            KeyCode::Char('k') | KeyCode::Up => {
+                ui.panel.scroll_up(1);
+                true
+            }
+            KeyCode::Char('l') => {
+                ui.panel.scroll_right(H_SCROLL);
+                true
+            }
+            KeyCode::Char('h') => {
+                ui.panel.scroll_left(H_SCROLL);
+                true
+            }
+            _ => false,
+        };
+        if scrolled {
+            player.freeze_countdown();
+            return Action::Continue;
+        }
     }
     match key.code {
         KeyCode::Char('q') => return Action::Quit,
@@ -45,16 +75,17 @@ pub fn run(
     player: &mut Player,
     theme: &Theme,
 ) -> std::io::Result<()> {
+    let mut ui = UiState::default();
     player.play(Instant::now());
     loop {
-        terminal.draw(|frame| ui::render(frame, player, theme))?;
+        terminal.draw(|frame| ui::render(frame, player, &mut ui, theme))?;
         let timeout = player
             .next_deadline()
             .map_or(IDLE_POLL, |d| d.saturating_duration_since(Instant::now()));
         if event::poll(timeout)? {
             // Resize and other events just fall through to a redraw.
             if let Event::Key(key) = event::read()? {
-                if handle_key(player, key, Instant::now()) == Action::Quit {
+                if handle_key(player, &mut ui, key, Instant::now()) == Action::Quit {
                     return Ok(());
                 }
             }
@@ -86,9 +117,19 @@ mod tests {
     fn space_toggles_playback() {
         let mut p = player();
         let now = Instant::now();
-        handle_key(&mut p, press(KeyCode::Char(' ')), now);
+        handle_key(
+            &mut p,
+            &mut UiState::default(),
+            press(KeyCode::Char(' ')),
+            now,
+        );
         assert_eq!(p.state(), State::Playing);
-        handle_key(&mut p, press(KeyCode::Char(' ')), now);
+        handle_key(
+            &mut p,
+            &mut UiState::default(),
+            press(KeyCode::Char(' ')),
+            now,
+        );
         assert_eq!(p.state(), State::Paused);
     }
 
@@ -103,7 +144,7 @@ mod tests {
             (KeyCode::Down, 350),
             (KeyCode::Char('-'), 325),
         ] {
-            handle_key(&mut p, press(code), now);
+            handle_key(&mut p, &mut UiState::default(), press(code), now);
             assert_eq!(p.wpm(), wpm, "{code:?}");
         }
     }
@@ -113,19 +154,96 @@ mod tests {
         let mut p = player();
         let now = Instant::now();
         assert_eq!(
-            handle_key(&mut p, press(KeyCode::Char('q')), now),
+            handle_key(
+                &mut p,
+                &mut UiState::default(),
+                press(KeyCode::Char('q')),
+                now
+            ),
             Action::Quit
         );
         let ctrl_c = KeyEvent::new(KeyCode::Char('c'), KeyModifiers::CONTROL);
-        assert_eq!(handle_key(&mut p, ctrl_c, now), Action::Quit);
         assert_eq!(
-            handle_key(&mut p, press(KeyCode::Char('c')), now),
+            handle_key(&mut p, &mut UiState::default(), ctrl_c, now),
+            Action::Quit
+        );
+        assert_eq!(
+            handle_key(
+                &mut p,
+                &mut UiState::default(),
+                press(KeyCode::Char('c')),
+                now
+            ),
             Action::Continue
         );
         // Esc only closes overlays (spec › Keybindings); none exist yet.
         assert_eq!(
-            handle_key(&mut p, press(KeyCode::Esc), now),
+            handle_key(&mut p, &mut UiState::default(), press(KeyCode::Esc), now),
             Action::Continue
+        );
+    }
+
+    /// A player sitting in an open `timed` code block 30 lines tall.
+    fn in_timed_block() -> (Player, Instant) {
+        use crate::blocks::Policy;
+        let text = format!("Intro.\n\n{}", "    x = 1\n".repeat(30));
+        let units = crate::parse::text::units(&text, &NormalizeOptions::default());
+        let doc = Document::new(units, SourceMeta::new(None, Format::Text, b""));
+        let blocks = BlockSettings {
+            code: Policy::Timed,
+            ..BlockSettings::default()
+        };
+        let mut p = Player::new(doc, Timing::default(), blocks, 300);
+        let mut now = Instant::now();
+        p.play(now);
+        while p.state() != State::InBlock {
+            now = p.next_deadline().unwrap();
+            p.tick(now);
+        }
+        (p, now)
+    }
+
+    #[test]
+    fn arrows_scroll_inside_a_block_instead_of_changing_wpm() {
+        let (mut p, now) = in_timed_block();
+        let mut ui = UiState::default();
+        handle_key(&mut p, &mut ui, press(KeyCode::Down), now);
+        handle_key(&mut p, &mut ui, press(KeyCode::Char('j')), now);
+        assert_eq!(ui.panel.top, 2);
+        handle_key(&mut p, &mut ui, press(KeyCode::Up), now);
+        assert_eq!(ui.panel.top, 1);
+        handle_key(&mut p, &mut ui, press(KeyCode::Char('l')), now);
+        assert_eq!(ui.panel.left, H_SCROLL);
+        handle_key(&mut p, &mut ui, press(KeyCode::Char('h')), now);
+        assert_eq!(ui.panel.left, 0);
+        assert_eq!(p.wpm(), 300);
+        // `+` and `-` still change WPM in a block.
+        handle_key(&mut p, &mut ui, press(KeyCode::Char('+')), now);
+        assert_eq!(p.wpm(), 325);
+    }
+
+    #[test]
+    fn scrolling_freezes_a_timed_countdown() {
+        let (mut p, now) = in_timed_block();
+        assert!(p.next_deadline().is_some());
+        handle_key(
+            &mut p,
+            &mut UiState::default(),
+            press(KeyCode::Char('j')),
+            now,
+        );
+        assert_eq!(p.next_deadline(), None);
+        assert_eq!(p.state(), State::InBlock);
+        handle_key(
+            &mut p,
+            &mut UiState::default(),
+            press(KeyCode::Char(' ')),
+            now,
+        );
+        assert_eq!(
+            p.state(),
+            State::Finished,
+            "Space leaves; the block was last"
         );
     }
 
@@ -134,7 +252,7 @@ mod tests {
         let mut p = player();
         let mut release = press(KeyCode::Char(' '));
         release.kind = KeyEventKind::Release;
-        handle_key(&mut p, release, Instant::now());
+        handle_key(&mut p, &mut UiState::default(), release, Instant::now());
         assert_eq!(p.state(), State::Paused);
     }
 }
