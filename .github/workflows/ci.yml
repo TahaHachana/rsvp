@@ -75,6 +75,8 @@ jobs:
         run: cargo package --locked
       - name: Test the packaged crate
         shell: bash
+        # Test the version just packaged: the cache can bring back older
+        # package directories from earlier runs.
         run: |
-          dir=$(ls -d target/package/rsvp-*/ | head -1)
-          cargo test --locked --manifest-path "$dir/Cargo.toml"
+          version=$(cargo pkgid | sed 's/.*[#@]//')
+          cargo test --locked --manifest-path "target/package/rsvp-$version/Cargo.toml"
