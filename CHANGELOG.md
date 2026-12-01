@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- PDF support no longer needs the fontconfig development files to build:
+  rsvp now builds only the parts of MuPDF it uses (text extraction and the
+  standard PDF fonts). Building is faster and the binary is about a
+  quarter smaller.
+- The README is now a full user guide.
+
 ## 0.2.0 (2026-12-01)
 
 - Every document has a table of contents: a PDF's bookmarks when it has
