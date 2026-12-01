@@ -24,8 +24,6 @@ use super::{block_label, Theme};
 use crate::blocks;
 use crate::model::Block;
 
-/// syntect theme for code. It sets colours only, never a background.
-const SYNTAX_THEME: &str = "base16-ocean.dark";
 const TAB_WIDTH: usize = 4;
 /// Border plus one column of padding on each side.
 const H_CHROME: u16 = 4;
@@ -89,7 +87,7 @@ fn prepare(block: &Block, theme: &Theme) -> Vec<Line<'static>> {
         lang: Some(lang), ..
     } = block
     {
-        if let Some(lines) = highlight(&text, lang) {
+        if let Some(lines) = highlight(&text, lang, theme.syntax) {
             return lines;
         }
     }
@@ -105,15 +103,29 @@ fn syntaxes() -> &'static SyntaxSet {
     SET.get_or_init(SyntaxSet::load_defaults_newlines)
 }
 
-fn syntax_theme() -> &'static SyntaxTheme {
+fn syntax_themes() -> &'static ThemeSet {
     static THEMES: OnceLock<ThemeSet> = OnceLock::new();
-    &THEMES.get_or_init(ThemeSet::load_defaults).themes[SYNTAX_THEME]
+    THEMES.get_or_init(ThemeSet::load_defaults)
+}
+
+/// The syntect theme called `name`, or the default dark one. Only colours
+/// are used from it, never its background.
+fn syntax_theme(name: &str) -> &'static SyntaxTheme {
+    let themes = &syntax_themes().themes;
+    themes
+        .get(name)
+        .unwrap_or_else(|| &themes[Theme::default().syntax])
+}
+
+/// Whether syntect ships a theme called `name`.
+pub fn has_syntax_theme(name: &str) -> bool {
+    syntax_themes().themes.contains_key(name)
 }
 
 /// Highlights `lines` as `lang`, or `None` for an unknown language.
-fn highlight(lines: &[String], lang: &str) -> Option<Vec<Line<'static>>> {
+fn highlight(lines: &[String], lang: &str, theme: &str) -> Option<Vec<Line<'static>>> {
     let syntax = syntaxes().find_syntax_by_token(lang)?;
-    let mut h = HighlightLines::new(syntax, syntax_theme());
+    let mut h = HighlightLines::new(syntax, syntax_theme(theme));
     let mut out = Vec::with_capacity(lines.len());
     for line in lines {
         let with_newline = format!("{line}\n");
@@ -312,6 +324,25 @@ mod tests {
             state.open(0, &block, &Theme::default());
             assert_eq!(state.lines[0].spans[0].style.fg, None, "{lang:?}");
         }
+    }
+
+    #[test]
+    fn highlighting_follows_the_theme() {
+        let block = code(Some("rust"), &["fn main() {}"]);
+        let colour = |theme: &Theme| {
+            let mut state = PanelState::default();
+            state.open(0, &block, theme);
+            state.lines[0].spans[0].style.fg
+        };
+        let dark = colour(&Theme::default());
+        let light = colour(&Theme::named("light").unwrap());
+        assert_ne!(dark, light);
+        // An unknown syntect name falls back to the default theme.
+        let odd = Theme {
+            syntax: "no-such-theme",
+            ..Theme::default()
+        };
+        assert_eq!(colour(&odd), dark);
     }
 
     #[test]

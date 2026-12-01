@@ -21,15 +21,17 @@ use crate::player::{Player, View};
 pub const MIN_WIDTH: u16 = 40;
 pub const MIN_HEIGHT: u16 = 10;
 
-/// Colours used across the UI. Named themes arrive with RSVP-27.
+/// Colours used across the UI, and the syntect theme for code.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Theme {
-    /// Pivot letter and headings.
+    /// Pivot letter, headings, cues and the state in the bottom bar.
     pub accent: Color,
-    /// Inline code.
+    /// Inline code and math.
     pub code: Color,
-    /// Guide marks and placeholders.
+    /// Guide marks, bars, borders and placeholders.
     pub dim: Color,
+    /// syntect theme for highlighted code in the block panel.
+    pub syntax: &'static str,
 }
 
 impl Default for Theme {
@@ -38,7 +40,41 @@ impl Default for Theme {
             accent: Color::Red,
             code: Color::Cyan,
             dim: Color::DarkGray,
+            syntax: "base16-ocean.dark",
         }
+    }
+}
+
+impl Theme {
+    /// Names of the built-in themes, for `--theme` and the config.
+    pub const NAMES: [&'static str; 4] = ["default", "light", "solarized", "gruvbox"];
+
+    /// A built-in theme by name.
+    pub fn named(name: &str) -> Option<Self> {
+        let theme = match name {
+            "default" => Self::default(),
+            // For light terminal backgrounds.
+            "light" => Self {
+                accent: Color::Red,
+                code: Color::Blue,
+                dim: Color::Gray,
+                syntax: "InspiredGitHub",
+            },
+            "solarized" => Self {
+                accent: Color::Rgb(0xdc, 0x32, 0x2f),
+                code: Color::Rgb(0x2a, 0xa1, 0x98),
+                dim: Color::Rgb(0x58, 0x6e, 0x75),
+                syntax: "Solarized (dark)",
+            },
+            "gruvbox" => Self {
+                accent: Color::Rgb(0xfb, 0x49, 0x34),
+                code: Color::Rgb(0x8e, 0xc0, 0x7c),
+                dim: Color::Rgb(0x92, 0x83, 0x74),
+                syntax: "base16-eighties.dark",
+            },
+            _ => return None,
+        };
+        Some(theme)
     }
 }
 
@@ -55,12 +91,19 @@ pub struct UiState {
     pub percent_input: Option<String>,
     /// Focus mode: both bars hidden.
     pub focus: bool,
+    /// The help overlay is open.
+    pub help: bool,
 }
 
 impl UiState {
     /// Shows `message` on the bottom row for [`FLASH`].
     pub fn flash(&mut self, message: impl Into<String>, now: Instant) {
-        self.flash = Some((message.into(), now + FLASH));
+        self.flash_for(message, now, FLASH);
+    }
+
+    /// Shows `message` on the bottom row for `duration`.
+    pub fn flash_for(&mut self, message: impl Into<String>, now: Instant, duration: Duration) {
+        self.flash = Some((message.into(), now + duration));
     }
 
     /// The status message, if it has not expired at `now`.
@@ -135,6 +178,9 @@ pub fn render(frame: &mut Frame, player: &Player, ui: &mut UiState, theme: &Them
             .alignment(Alignment::Center)
             .style(Style::default().fg(colour));
         frame.render_widget(text, row(area.bottom() - 1));
+    }
+    if ui.help {
+        help::render(area, frame.buffer_mut(), theme);
     }
 }
 
@@ -330,6 +376,20 @@ mod tests {
         assert_eq!(rows[0].trim(), "");
         assert_eq!(rows[23].trim(), "");
         assert!(rows[12].contains("Hello"), "full height: 24 / 2 = 12");
+    }
+
+    #[test]
+    fn every_named_theme_exists_and_has_a_real_syntax_theme() {
+        for name in Theme::NAMES {
+            let theme = Theme::named(name).unwrap_or_else(|| panic!("{name}"));
+            assert!(
+                panel::has_syntax_theme(theme.syntax),
+                "{name}: {}",
+                theme.syntax
+            );
+        }
+        assert_eq!(Theme::named("default"), Some(Theme::default()));
+        assert_eq!(Theme::named("neon"), None);
     }
 
     #[test]

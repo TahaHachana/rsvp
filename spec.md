@@ -233,7 +233,7 @@ The word is split into grapheme clusters, and the "letters" are its alphanumeric
 | `b` | On a block, switch its type to the next policy (pause → timed → lines → skip) for this session. The block restarts under the new policy at once, without the cue, and playback resumes if paused |
 | `j` / `k`, `h` / `l` | Scroll inside a block panel |
 | `f` | Focus mode |
-| `?` | Help overlay |
+| `?` | Help overlay: every key in a centred box over the current screen. It pauses playback (and a `timed` block's countdown) while open; only `?`, `Esc` and quitting work, and closing it resumes playback if opening it paused it. On a short terminal the last row says more keys didn't fit |
 | `Esc` | Close the help overlay or peek, or cancel the `g` prompt; does nothing otherwise |
 | `q` / `Ctrl+C` | Quit from any state (saves position) |
 
@@ -255,7 +255,13 @@ If `FILE` is `-` or absent and stdin is piped, read stdin as plain text. Keys ar
 
 ### Config
 
-TOML at `$XDG_CONFIG_HOME/rsvp/config.toml`. CLI flags win over config.
+TOML at `$XDG_CONFIG_HOME/rsvp/config.toml`, or the file given with `--config PATH`. CLI flags win over config.
+
+- Every key is optional and defaults to the value shown below. A missing default file means all defaults; a missing `--config` file is an error.
+- Unknown keys are errors (so `wmp = 400` is caught), as are wrong types, unknown policies and colours, `wpm` outside 50–2000, and negative timing factors. Errors name the file and, for TOML problems, the line.
+- `ramp_words` and `block_cue` are top-level keys even though they belong to timing and blocks.
+- Colours are names (`red`, `light-blue`, `dark-gray`), `#rrggbb`, or 0–255 palette indexes.
+- Themes: `default` (red accent, cyan code, dark-gray dim), `light` for light backgrounds, `solarized` and `gruvbox`. Each also picks a matching syntect theme for highlighted code. The theme is `--theme NAME`, else `[theme] name`, else `default`; the `[theme]` colours then apply on top of it.
 
 ```toml
 wpm = 300
@@ -286,7 +292,10 @@ per_line_ms = 400
 per_token_ms = 40
 
 [theme]
-accent = "red"
+name = "default"       # default, light, solarized, gruvbox
+accent = "red"         # pivot letter, headings, cues
+code = "cyan"          # inline code, math
+dim = "dark-gray"      # guides, bars, placeholders
 ```
 
 ### Resume state
@@ -305,6 +314,12 @@ Lookup:
 3. **Fallback:** if the anchor isn't found, resume at the same percentage, and say so in the bottom bar.
 
 Prune entries older than 180 days.
+
+- The parse key is `v<parser version>;<format>;split=<bool>`. Bump the parser version whenever a parser change could move unit indices. Re-anchoring takes the anchor match nearest the old relative position, so repeated text doesn't jump elsewhere.
+- Only files are saved; stdin has nothing stable to key by. Reading a document to the end removes its entry, so it starts from the top next time.
+- On open, `--from` beats the saved position, and `--wpm` beats the saved WPM, which beats the config's `wpm`. `--no-resume` starts from the beginning but still saves the place on quit.
+- The bottom bar says how reading resumed for 3 s: `resumed at 42%`, `resumed at 42% (file changed; found your place)`, or `resumed near 42% (file changed)`.
+- The file is written to a temporary file and renamed, so a crash never leaves it half-written. A missing file is an empty list. An unreadable or corrupt file is reported on stderr and ignored, never blocking reading; a failed save is reported after the terminal is restored.
 
 ## Stack, layout and milestones
 

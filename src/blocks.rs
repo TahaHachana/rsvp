@@ -5,6 +5,8 @@
 
 use std::time::Duration;
 
+use serde::Deserialize;
+
 use unicode_width::UnicodeWidthStr;
 
 use crate::model::{Block, BlockKind};
@@ -15,7 +17,8 @@ pub const SKIP_PLACEHOLDER: Duration = Duration::from_millis(600);
 /// Gap between table columns.
 const COLUMN_GAP: &str = "  ";
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum Policy {
     /// Stop and show the block in a panel until Space.
     Pause,
@@ -49,7 +52,8 @@ impl Policy {
 }
 
 /// Time for a `timed` block: `base_ms + per_line_ms × lines + per_token_ms × tokens`.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
 pub struct TimedSettings {
     pub base_ms: u64,
     pub per_line_ms: u64,
@@ -68,7 +72,11 @@ impl Default for TimedSettings {
 
 /// Block settings: a policy per block type, `timed` settings, and whether
 /// a cue precedes `pause` and `timed` blocks.
-#[derive(Debug, Clone, PartialEq, Eq)]
+///
+/// Read from the `[blocks]` config table; `cue` is the top-level
+/// `block_cue` key.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
 pub struct BlockSettings {
     pub code: Policy,
     pub table: Policy,
@@ -76,6 +84,7 @@ pub struct BlockSettings {
     pub image: Policy,
     pub timed: TimedSettings,
     /// Show `▸ code` for one word interval before a `pause` or `timed` block.
+    #[serde(skip)]
     pub cue: bool,
 }
 

@@ -2,7 +2,7 @@
   "version": 18,
   "metadata": {
     "instance_id": "1a84e620-4c2b-4972-a2c7-6f33852a3bd8",
-    "saved_at": "2026-12-01T12:45:08.781024821Z",
+    "saved_at": "2026-12-01T12:54:28.753834263Z",
     "writer_version": "0.13.1",
     "writer_commit": "31c784413e00e53dcedce69f3b1d89e34d6db22d"
   },
@@ -541,16 +541,15 @@
       },
       {
         "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
-        "card_number": 24,
-        "column_id": "11beafe1-86a6-47bf-a5b9-ebc89e2f83d7",
-        "completed_at": null,
-        "created_at": "2026-11-30T19:52:45.279621952Z",
-        "description": "Config file, resume state, themes, help overlay. See spec.md › Config and Resume state.",
+        "card_number": 25,
+        "column_id": "f19ac126-fdbe-4745-a184-62d86e322fd1",
+        "completed_at": "2026-12-01T12:49:28.914037582Z",
+        "created_at": "2026-11-30T19:52:45.288080734Z",
+        "description": "config.rs. TOML at $XDG_CONFIG_HOME/rsvp/config.toml (or --config PATH). All keys from spec › Config with defaults; CLI flags win. Clear error on bad values.",
         "due_date": null,
-        "id": "a10cd973-2772-4473-bc6d-e3366c05a8cd",
+        "id": "b0f7722d-758a-468c-a468-86aec743695b",
         "labels": [
-          "M4",
-          "milestone"
+          "M4"
         ],
         "points": null,
         "position": 23,
@@ -558,19 +557,19 @@
         "priority": "Medium",
         "sprint_id": null,
         "sprint_logs": [],
-        "status": "Todo",
-        "title": "M4: Persistence",
-        "updated_at": "2026-11-30T19:52:45.279621952Z"
+        "status": "Done",
+        "title": "Config file",
+        "updated_at": "2026-12-01T12:49:28.914037507Z"
       },
       {
         "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
-        "card_number": 25,
-        "column_id": "11beafe1-86a6-47bf-a5b9-ebc89e2f83d7",
-        "completed_at": null,
-        "created_at": "2026-11-30T19:52:45.288080734Z",
-        "description": "config.rs. TOML at $XDG_CONFIG_HOME/rsvp/config.toml (or --config PATH). All keys from spec › Config with defaults; CLI flags win. Clear error on bad values.",
+        "card_number": 26,
+        "column_id": "f19ac126-fdbe-4745-a184-62d86e322fd1",
+        "completed_at": "2026-12-01T12:51:51.426870199Z",
+        "created_at": "2026-11-30T19:52:45.296000402Z",
+        "description": "state.rs. positions.json in $XDG_STATE_HOME/rsvp with content_hash, path, unit_index, wpm, last_read, parse_key, anchor. Lookup: exact → re-anchor → percentage fallback (shown in the bottom bar). Prune entries older than 180 days. Saved on q. --no-resume.",
         "due_date": null,
-        "id": "b0f7722d-758a-468c-a468-86aec743695b",
+        "id": "7de696ca-e3d1-4166-b086-ed84b4b7d4fc",
         "labels": [
           "M4"
         ],
@@ -580,41 +579,41 @@
         "priority": "Medium",
         "sprint_id": null,
         "sprint_logs": [],
-        "status": "Todo",
-        "title": "Config file",
-        "updated_at": "2026-11-30T19:52:45.288080734Z"
+        "status": "Done",
+        "title": "Resume state",
+        "updated_at": "2026-12-01T12:51:51.426870151Z"
       },
       {
         "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
-        "card_number": 26,
-        "column_id": "11beafe1-86a6-47bf-a5b9-ebc89e2f83d7",
-        "completed_at": null,
-        "created_at": "2026-11-30T19:52:45.296000402Z",
-        "description": "state.rs. positions.json in $XDG_STATE_HOME/rsvp with content_hash, path, unit_index, wpm, last_read, parse_key, anchor. Lookup: exact → re-anchor → percentage fallback (shown in the bottom bar). Prune entries older than 180 days. Saved on q. --no-resume.",
+        "card_number": 27,
+        "column_id": "f19ac126-fdbe-4745-a184-62d86e322fd1",
+        "completed_at": "2026-12-01T12:53:00.336751346Z",
+        "created_at": "2026-11-30T19:52:45.303683748Z",
+        "description": "Accent, code and dim colours; a few built-in themes selectable by name; [theme] overrides from config.",
         "due_date": null,
-        "id": "7de696ca-e3d1-4166-b086-ed84b4b7d4fc",
+        "id": "7094f936-e6da-4a86-8255-d2e3f426eb58",
         "labels": [
           "M4"
         ],
         "points": null,
         "position": 25,
         "prefix": "RSVP",
-        "priority": "Medium",
+        "priority": "Low",
         "sprint_id": null,
         "sprint_logs": [],
-        "status": "Todo",
-        "title": "Resume state",
-        "updated_at": "2026-11-30T19:52:45.296000402Z"
+        "status": "Done",
+        "title": "Themes and --theme",
+        "updated_at": "2026-12-01T12:53:00.336751228Z"
       },
       {
         "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
-        "card_number": 27,
-        "column_id": "11beafe1-86a6-47bf-a5b9-ebc89e2f83d7",
-        "completed_at": null,
-        "created_at": "2026-11-30T19:52:45.303683748Z",
-        "description": "Accent, code and dim colours; a few built-in themes selectable by name; [theme] overrides from config.",
+        "card_number": 28,
+        "column_id": "f19ac126-fdbe-4745-a184-62d86e322fd1",
+        "completed_at": "2026-12-01T12:54:28.743167647Z",
+        "created_at": "2026-11-30T19:52:45.311086883Z",
+        "description": "ui/help.rs. `?` shows the keybinding table; Esc closes it. Playback paused while open.",
         "due_date": null,
-        "id": "7094f936-e6da-4a86-8255-d2e3f426eb58",
+        "id": "f5f82194-5f7e-4c63-b599-89954b54fa83",
         "labels": [
           "M4"
         ],
@@ -624,31 +623,32 @@
         "priority": "Low",
         "sprint_id": null,
         "sprint_logs": [],
-        "status": "Todo",
-        "title": "Themes and --theme",
-        "updated_at": "2026-11-30T19:52:45.303683748Z"
+        "status": "Done",
+        "title": "Help overlay",
+        "updated_at": "2026-12-01T12:54:28.743167464Z"
       },
       {
         "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
-        "card_number": 28,
-        "column_id": "11beafe1-86a6-47bf-a5b9-ebc89e2f83d7",
-        "completed_at": null,
-        "created_at": "2026-11-30T19:52:45.311086883Z",
-        "description": "ui/help.rs. `?` shows the keybinding table; Esc closes it. Playback paused while open.",
+        "card_number": 24,
+        "column_id": "f19ac126-fdbe-4745-a184-62d86e322fd1",
+        "completed_at": "2026-12-01T12:54:28.753743113Z",
+        "created_at": "2026-11-30T19:52:45.279621952Z",
+        "description": "Config file, resume state, themes, help overlay. See spec.md › Config and Resume state.",
         "due_date": null,
-        "id": "f5f82194-5f7e-4c63-b599-89954b54fa83",
+        "id": "a10cd973-2772-4473-bc6d-e3366c05a8cd",
         "labels": [
-          "M4"
+          "M4",
+          "milestone"
         ],
         "points": null,
         "position": 27,
         "prefix": "RSVP",
-        "priority": "Low",
+        "priority": "Medium",
         "sprint_id": null,
         "sprint_logs": [],
-        "status": "Todo",
-        "title": "Help overlay",
-        "updated_at": "2026-11-30T19:52:45.311086883Z"
+        "status": "Done",
+        "title": "M4: Persistence",
+        "updated_at": "2026-12-01T12:54:28.753743073Z"
       },
       {
         "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
