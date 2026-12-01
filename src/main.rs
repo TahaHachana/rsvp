@@ -25,6 +25,11 @@ struct Cli {
     #[arg(long, value_parser = clap::value_parser!(u32).range(50..=2000))]
     wpm: Option<u32>,
 
+    /// PDF: don't detect code blocks and headings from fonts; read all
+    /// text as words.
+    #[arg(long)]
+    no_detect: bool,
+
     /// Start from the beginning instead of where you left off. Your place
     /// is still saved when you quit.
     #[arg(long)]
@@ -137,7 +142,10 @@ fn main() -> anyhow::Result<()> {
     let cli = Cli::parse();
     let config = Config::load(cli.config.as_deref())?;
     let blocks = cli.block_settings(&config);
-    let opts = config.normalize_options();
+    let mut opts = config.normalize_options();
+    if cli.no_detect {
+        opts.detect_structure = false;
+    }
     let input = resolve_input(cli.file, std::io::stdin().is_terminal())?;
     let doc =
         parse::load(&input, cli.format.map(Format::from), &opts).with_context(|| match &input {
@@ -288,6 +296,16 @@ mod tests {
         let cli = Cli::try_parse_from(["rsvp", "a.txt", "--theme", "gruvbox"]).unwrap();
         assert_eq!(cli.theme.as_deref(), Some("gruvbox"));
         assert!(Cli::try_parse_from(["rsvp", "a.txt", "--theme", "neon"]).is_err());
+    }
+
+    #[test]
+    fn no_detect_flag() {
+        assert!(
+            Cli::try_parse_from(["rsvp", "a.pdf", "--no-detect"])
+                .unwrap()
+                .no_detect
+        );
+        assert!(!Cli::try_parse_from(["rsvp", "a.pdf"]).unwrap().no_detect);
     }
 
     #[test]

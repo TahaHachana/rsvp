@@ -168,6 +168,7 @@ impl Config {
     pub fn normalize_options(&self) -> NormalizeOptions {
         NormalizeOptions {
             split_long_words: self.split_long_words,
+            ..NormalizeOptions::default()
         }
     }
 

@@ -100,7 +100,7 @@ The format comes from the file extension (case-insensitive: `.txt`/`.text`, `.md
 | --- | --- | --- |
 | Plain text (`.txt`, stdin) | none | Blank line = paragraph break. A run of 2+ lines indented 4+ columns (tabs advance to the next multiple of 4) = `Block::Code`; blank lines inside the run belong to it, as in Markdown. Code lines have tabs expanded and their common indentation removed. A single indented line is prose. |
 | Markdown (`.md`) | `pulldown-cmark` (with tables, math and strikethrough options) | Map events directly: fenced/indented code, tables, display math, images, headings, lists, quotes. Details below. |
-| PDF (`.pdf`) | `mupdf` bindings (fallback: `pdfium-render`) | Heuristics on text spans, below. |
+| PDF (`.pdf`) | `mupdf` (MuPDF built into the binary) | Heuristics on text spans, below. |
 
 ### Markdown mapping
 
@@ -118,14 +118,14 @@ The format comes from the file extension (case-insensitive: `.txt`/`.text`, `.md
 
 PDFs have no semantic structure, so the parser works from text spans with font and position data.
 
-1. **Code:** consecutive lines whose spans all use a monospace font (name matches `mono`, `courier`, `consolas`, `menlo`, `code`, or the font's fixed-pitch flag) become one `Block::Code`. Keep the original line breaks and leading spaces, rebuilt from x offsets divided by the character width.
-2. **Headings:** lines whose font size is clearly above the body size (the most common size) become `Heading`. Level comes from size rank.
-3. **Paragraphs:** a vertical gap larger than 1.5 × line height means a paragraph break.
-4. **Noise:** drop running headers, footers and page numbers (text repeated at the same position on most pages, or a lone number near the page edge).
-5. **Hyphenation:** join a word split by a hyphen at the end of a line.
+1. **Code:** consecutive lines set entirely in a monospace font (every visible character; a font counts if it has the fixed-pitch flag or its name contains `mono`, `courier`, `consolas`, `menlo` or `code`) become one `Block::Code`. The run stays together across vertical gaps and page breaks. Line breaks are kept, indentation is rebuilt from each line's x offset over the character width (relative to the leftmost line), and a gap of n line spacings inside the block becomes n − 1 blank lines. The language is unknown, so code from PDFs is not highlighted.
+2. **Headings:** the body size is the most common font size among proportional lines, weighted by the amount of text. Lines at least 1.15 × and 1 pt above it become `Heading`s; consecutive lines of the same heading size are one heading. Distinct heading sizes, largest first, give levels 1, 2, 3… (capped at 6).
+3. **Paragraphs:** a vertical gap larger than 1.5 × line height means a paragraph break. Line height is the document's typical baseline-to-baseline distance (the lower median of the gaps between lines on a page), so double-spaced text still reads as paragraphs. A change of font size (over 1 pt) or between monospace and proportional text also breaks. At a page break, or when text jumps back up (a new column), the paragraph continues unless its last line ended a sentence.
+4. **Noise:** drop running headers, footers and page numbers, before paragraphs are built. A running header or footer is text in the top or bottom 15% of the page that repeats within 2 pt of the same height on more than half the pages (and at least two); digits are ignored when comparing, so `Page 3 of 10` matches `Page 4 of 10`. Text repeated mid-page is kept. A lone page number (digits or roman numerals, optionally `Page 3` or `- 3 -`) in the top or bottom 10% is dropped even in a one-page document.
+5. **Hyphenation:** join a word split by a hyphen at the end of a line when the hyphen follows a letter and the next line starts in lowercase (`compre-` + `hension`). Before a capital (`Franco-` + `Prussian`) the hyphen is kept.
 6. **Tables:** not detected in v1. They come through as words.
 
-`--no-detect` turns off steps 1 and 2 when the heuristics get it wrong. A PDF with no extractable text exits with a clear error that mentions OCR is unsupported.
+`--no-detect` turns off steps 1 and 2 when the heuristics get it wrong. A PDF with no extractable text exits with a clear error that mentions OCR is unsupported. It changes the units, so for PDFs the resume parse key includes it (`…;detect=false`).
 
 ## Block handling
 
@@ -315,7 +315,7 @@ Lookup:
 
 Prune entries older than 180 days.
 
-- The parse key is `v<parser version>;<format>;split=<bool>`. Bump the parser version whenever a parser change could move unit indices. Re-anchoring takes the anchor match nearest the old relative position, so repeated text doesn't jump elsewhere.
+- The parse key is `v<parser version>;<format>;split=<bool>`, plus `;detect=<bool>` for PDFs. Bump the parser version whenever a parser change could move unit indices. Re-anchoring takes the anchor match nearest the old relative position, so repeated text doesn't jump elsewhere.
 - Only files are saved; stdin has nothing stable to key by. Reading a document to the end removes its entry, so it starts from the top next time.
 - On open, `--from` beats the saved position, and `--wpm` beats the saved WPM, which beats the config's `wpm`. `--no-resume` starts from the beginning but still saves the place on quit.
 - The bottom bar says how reading resumed for 3 s: `resumed at 42%`, `resumed at 42% (file changed; found your place)`, or `resumed near 42% (file changed)`.
@@ -347,6 +347,10 @@ tests/fixtures/    # sample .txt, .md, .pdf
 
 Put PDF support behind a cargo feature (`pdf`, on by default) so the crate builds without MuPDF.
 
+### Licensing
+
+The rsvp source is MIT-licensed. PDF support uses MuPDF (`mupdf` crate), which is AGPL-3.0, so binaries built with the default `pdf` feature are AGPL-3.0; `--no-default-features` builds an MIT-only binary without PDF support. MuPDF was chosen over `pdfium-render` (RSVP-30) because it is compiled into the binary, so `cargo install` works with no runtime library to find, and its structured text (per-character font, size, monospace and bold flags, positions) maps directly onto the PDF heuristics. Building it needs a C compiler; the first build takes under a minute on a multi-core machine.
+
 ### Milestones
 
 1. **M1, plain-text RSVP:** model, normalizer, player, reader view, WPM and pause keys.
@@ -364,17 +368,16 @@ Put PDF support behind a cargo feature (`pdf`, on by default) so the crate build
 
 ### Acceptance criteria
 
-- [ ] `tests/fixtures/accept_300.txt` (300 words, 20 sentences, 4 paragraphs) at 300 WPM plays in 60–75 s with the fake clock, including punctuation pauses and the resume ramp.
-- [ ] The pivot letter stays in the same terminal column for every word.
-- [ ] A Markdown file with a fenced code block pauses on it and shows it highlighted, scrollable, with indentation intact.
-- [ ] The policy for each block type (code, table, math, image) can be set from the CLI, the config and the `b` key.
-- [ ] Quitting and reopening a file resumes at the same unit. After a small edit to the file, it resumes at the same passage.
-- [ ] A PDF with code in a monospace font gives a `Block::Code` with its line breaks kept.
-- [ ] Resizing the terminal during playback never panics.
-- [ ] `cargo clippy -- -D warnings` and `cargo test` pass.
+- [x] `tests/fixtures/accept_300.txt` (300 words, 20 sentences, 4 paragraphs) at 300 WPM plays in 60–75 s with the fake clock, including punctuation pauses and the resume ramp. *(66.2 s; `tests/acceptance.rs` › `three_hundred_words_at_300_wpm_take_60_to_75_seconds`)*
+- [x] The pivot letter stays in the same terminal column for every word. *(`src/ui/reader.rs` › `pivot_stays_in_one_column_for_every_word`, at three sizes)*
+- [x] A Markdown file with a fenced code block pauses on it and shows it highlighted, scrollable, with indentation intact. *(`tests/acceptance.rs` › `fenced_code_block_pauses_and_is_highlighted_scrollable_and_indented`)*
+- [x] The policy for each block type (code, table, math, image) can be set from the CLI, the config and the `b` key. *(`src/main.rs` › `policy_flags_override_defaults`; `tests/acceptance.rs` › `every_block_policy_is_settable_from_config_and_b`)*
+- [x] Quitting and reopening a file resumes at the same unit. After a small edit to the file, it resumes at the same passage. *(`tests/acceptance.rs` › `quitting_and_reopening_resumes_at_the_same_place`; also checked on the real binary)*
+- [x] A PDF with code in a monospace font gives a `Block::Code` with its line breaks kept. *(`tests/acceptance.rs` › `pdf_monospace_code_becomes_a_code_block_with_its_lines`)*
+- [x] Resizing the terminal during playback never panics. *(`src/ui/mod.rs` › `any_size_renders_without_panicking` for every size up to 90×14, and `resizing_a_live_terminal_never_panics`)*
+- [x] `cargo clippy -- -D warnings` and `cargo test` pass, with and without the `pdf` feature (also with `--all-targets`).
 
-### Open questions
+### Decisions on former open questions
 
-- Final name for the binary.
-- Whether `lines` mode should become the default for blocks under 5 lines.
-- PDF backend licensing: MuPDF is AGPL, so a binary built with the default `pdf` feature is AGPL. Either accept that, or make `pdfium-render` (Apache-2.0/MIT) the default and MuPDF the optional backend.
+- **Binary name:** `rsvp`. It matches the repository and is free on crates.io, so `cargo install rsvp` would work if published.
+- **`lines` for short blocks:** not the default. Every block type keeps its configured policy whatever its length, so behaviour stays predictable. Short code can still play line by line with `--code lines`, `code = "lines"` in the config, or `b`. Worth revisiting after reading real documents.

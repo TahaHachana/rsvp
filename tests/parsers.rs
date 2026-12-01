@@ -65,3 +65,29 @@ fn sample_md_index() {
     }
     insta::assert_snapshot!(out);
 }
+
+#[cfg(feature = "pdf")]
+#[test]
+fn sample_pdf_units() {
+    let doc = load(
+        &Input::File(fixture("sample.pdf")),
+        None,
+        &NormalizeOptions::default(),
+    )
+    .unwrap();
+    assert_eq!(doc.source.format, Format::Pdf);
+    insta::assert_snapshot!(common::dump(&doc.units));
+}
+
+#[cfg(feature = "pdf")]
+#[test]
+fn pdf_without_text_says_ocr_is_unsupported() {
+    let err = load(
+        &Input::File(fixture("blank.pdf")),
+        None,
+        &NormalizeOptions::default(),
+    )
+    .unwrap_err();
+    assert!(matches!(err, rsvp::model::ParseError::NoExtractableText));
+    assert!(err.to_string().contains("OCR"), "{err}");
+}

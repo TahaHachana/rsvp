@@ -101,7 +101,11 @@ pub fn parse_key(format: Format, opts: &NormalizeOptions) -> String {
         Format::Markdown => "md",
         Format::Pdf => "pdf",
     };
-    format!("v{PARSER_VERSION};{format};split={}", opts.split_long_words)
+    let mut key = format!("v{PARSER_VERSION};{format};split={}", opts.split_long_words);
+    if format == "pdf" {
+        key.push_str(&format!(";detect={}", opts.detect_structure));
+    }
+    key
 }
 
 /// The text of up to [`ANCHOR_WORDS`] words from unit `index` on.
@@ -416,8 +420,22 @@ mod tests {
     fn parse_key_includes_version_format_and_options() {
         let split = NormalizeOptions {
             split_long_words: true,
+            ..NormalizeOptions::default()
         };
         assert_eq!(parse_key(Format::Markdown, &split), "v1;md;split=true");
+        let no_detect = NormalizeOptions {
+            detect_structure: false,
+            ..NormalizeOptions::default()
+        };
+        assert_eq!(
+            parse_key(Format::Pdf, &no_detect),
+            "v1;pdf;split=false;detect=false"
+        );
+        assert_eq!(
+            parse_key(Format::Text, &no_detect),
+            key(),
+            "detect only matters for PDFs"
+        );
         assert_ne!(key(), parse_key(Format::Text, &split));
     }
 }

@@ -224,3 +224,109 @@ fn quitting_and_reopening_resumes_at_the_same_place() {
 
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+/// Spec: a PDF with code in a monospace font gives a `Block::Code` with its
+/// line breaks kept.
+#[cfg(feature = "pdf")]
+#[test]
+fn pdf_monospace_code_becomes_a_code_block_with_its_lines() {
+    let doc = load(
+        &Input::File(fixture("sample.pdf")),
+        None,
+        &NormalizeOptions::default(),
+    )
+    .unwrap();
+    let code: Vec<&Block> = doc
+        .units
+        .iter()
+        .filter_map(|u| match u {
+            Unit::Block(b @ Block::Code { .. }) => Some(b),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        code,
+        [&Block::Code {
+            lang: None,
+            lines: vec![
+                "fn main() {".into(),
+                "    for word in text.split_whitespace() {".into(),
+                "        show(word);".into(),
+                "    }".into(),
+                "}".into(),
+            ],
+        }]
+    );
+
+    // With --no-detect the same code is read as words.
+    let words_only = NormalizeOptions {
+        detect_structure: false,
+        ..NormalizeOptions::default()
+    };
+    let doc = load(&Input::File(fixture("sample.pdf")), None, &words_only).unwrap();
+    assert!(!doc.units.iter().any(|u| matches!(u, Unit::Block(_))));
+}
+
+/// Spec: the policy for each block type (code, table, math, image) can be
+/// set from the CLI, the config and the `b` key. The CLI flags for all four
+/// are tested in `main.rs` (`policy_flags_override_defaults`).
+#[test]
+fn every_block_policy_is_settable_from_config_and_b() {
+    use rsvp::blocks::Policy;
+    use rsvp::config::Config;
+    use rsvp::model::BlockKind;
+
+    // Config: all four types.
+    let config = Config::parse(
+        "[blocks]\ncode = \"lines\"\ntable = \"timed\"\nmath = \"skip\"\nimage = \"pause\"",
+    )
+    .unwrap();
+    let blocks = config.block_settings();
+    assert_eq!(
+        [blocks.code, blocks.table, blocks.math, blocks.image],
+        [Policy::Lines, Policy::Timed, Policy::Skip, Policy::Pause]
+    );
+
+    // `b`: on a block of each type, it switches that type and no other.
+    let md = "```\ncode\n```\n\n| a |\n|---|\n| 1 |\n\n$$x$$\n\n![alt](i.png)\n";
+    let units = rsvp::parse::markdown::units(md, &NormalizeOptions::default());
+    let block_at = |kind: BlockKind| {
+        units
+            .iter()
+            .position(|u| matches!(u, Unit::Block(b) if b.kind() == kind))
+            .unwrap()
+    };
+    for kind in [
+        BlockKind::Code,
+        BlockKind::Table,
+        BlockKind::Math,
+        BlockKind::Image,
+    ] {
+        let doc = rsvp::model::Document::new(
+            units.clone(),
+            rsvp::model::SourceMeta::new(None, rsvp::model::Format::Markdown, b""),
+        );
+        let mut player = Player::new(doc, Timing::default(), BlockSettings::default(), 300);
+        let mut ui = UiState::default();
+        let now = Instant::now();
+        player.jump_to(block_at(kind), now);
+        let before = player.block_settings().clone();
+        press(&mut player, &mut ui, KeyCode::Char('b'), 1, now);
+        let after = player.block_settings();
+        assert_eq!(after.policy(kind), before.policy(kind).next(), "{kind:?}");
+        for other in [
+            BlockKind::Code,
+            BlockKind::Table,
+            BlockKind::Math,
+            BlockKind::Image,
+        ] {
+            if other != kind {
+                assert_eq!(
+                    after.policy(other),
+                    before.policy(other),
+                    "{kind:?} changed {other:?}"
+                );
+            }
+        }
+    }
+}

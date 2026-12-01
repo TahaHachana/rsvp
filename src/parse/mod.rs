@@ -59,9 +59,7 @@ pub fn parse(
             Ok(Document::new(markdown::units(text, opts), source))
         }
         #[cfg(feature = "pdf")]
-        Format::Pdf => Err(ParseError::Pdf(
-            "PDF input is not implemented yet".to_owned(),
-        )),
+        Format::Pdf => Ok(Document::new(pdf::parse(bytes, opts)?, source)),
         #[cfg(not(feature = "pdf"))]
         Format::Pdf => Err(ParseError::PdfUnsupported),
     }

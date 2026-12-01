@@ -1,0 +1,69 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Times-Roman >>
+endobj
+2 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>
+endobj
+4 0 obj
+<< /Length 937 >>
+stream
+BT /F1 9 Tf 72.0 760.0 Td (RSVP Sample Book) Tj ET
+BT /F1 9 Tf 300.0 40.0 Td (1) Tj ET
+BT /F2 18 Tf 72.0 700.0 Td (Getting Started) Tj ET
+BT /F1 11 Tf 72.0 670.0 Td (Rapid serial visual presentation shows one word at a) Tj ET
+BT /F1 11 Tf 72.0 656.0 Td (time in the same place, so the eyes never move. This) Tj ET
+BT /F1 11 Tf 72.0 642.0 Td (makes reading faster for many people, though compre-) Tj ET
+BT /F1 11 Tf 72.0 628.0 Td (hension needs pauses at the right moments.) Tj ET
+BT /F1 11 Tf 72.0 596.0 Td (A small program shows the idea:) Tj ET
+BT /F3 10 Tf 90.0 572.0 Td (fn main\(\) {) Tj ET
+BT /F3 10 Tf 114.0 560.0 Td (for word in text.split_whitespace\(\) {) Tj ET
+BT /F3 10 Tf 138.0 548.0 Td (show\(word\);) Tj ET
+BT /F3 10 Tf 114.0 536.0 Td (}) Tj ET
+BT /F3 10 Tf 90.0 524.0 Td (}) Tj ET
+BT /F1 11 Tf 72.0 496.0 Td (Each word stays on screen for a moment, then the next) Tj ET
+BT /F1 11 Tf 72.0 482.0 Td (one replaces it.) Tj ET
+endstream
+endobj
+5 0 obj
+<< /Type /Page /Parent 8 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 1 0 R /F2 2 0 R /F3 3 0 R >> >> /Contents 4 0 R >>
+endobj
+6 0 obj
+<< /Length 283 >>
+stream
+BT /F1 9 Tf 72.0 760.0 Td (RSVP Sample Book) Tj ET
+BT /F1 9 Tf 300.0 40.0 Td (2) Tj ET
+BT /F2 14 Tf 72.0 700.0 Td (Timing) Tj ET
+BT /F1 11 Tf 72.0 674.0 Td (Longer words and punctuation get extra time. A full) Tj ET
+BT /F1 11 Tf 72.0 660.0 Td (stop pauses longer than a comma.) Tj ET
+endstream
+endobj
+7 0 obj
+<< /Type /Page /Parent 8 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 1 0 R /F2 2 0 R /F3 3 0 R >> >> /Contents 6 0 R >>
+endobj
+8 0 obj
+<< /Type /Pages /Kids [5 0 R 7 0 R] /Count 2 >>
+endobj
+9 0 obj
+<< /Type /Catalog /Pages 8 0 R >>
+endobj
+xref
+0 10
+0000000000 65535 f 
+0000000009 00000 n 
+0000000081 00000 n 
+0000000156 00000 n 
+0000000224 00000 n 
+0000001212 00000 n 
+0000001358 00000 n 
+0000001692 00000 n 
+0000001838 00000 n 
+0000001901 00000 n 
+trailer
+<< /Size 10 /Root 9 0 R >>
+startxref
+1950
+%%EOF

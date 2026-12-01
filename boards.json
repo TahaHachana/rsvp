@@ -2,7 +2,7 @@
   "version": 18,
   "metadata": {
     "instance_id": "1a84e620-4c2b-4972-a2c7-6f33852a3bd8",
-    "saved_at": "2026-12-01T12:54:28.753834263Z",
+    "saved_at": "2026-12-01T13:35:46.660671620Z",
     "writer_version": "0.13.1",
     "writer_commit": "31c784413e00e53dcedce69f3b1d89e34d6db22d"
   },
@@ -652,58 +652,57 @@
       },
       {
         "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
-        "card_number": 29,
-        "column_id": "11beafe1-86a6-47bf-a5b9-ebc89e2f83d7",
-        "completed_at": null,
-        "created_at": "2026-11-30T19:52:57.299906597Z",
-        "description": "Span extraction, code and heading detection, noise removal, --no-detect. Behind the `pdf` cargo feature. See spec.md › PDF heuristics.",
-        "due_date": null,
-        "id": "4a938432-605e-4841-8204-f100e9aa0ecc",
-        "labels": [
-          "M5",
-          "milestone"
-        ],
-        "points": null,
-        "position": 28,
-        "prefix": "RSVP",
-        "priority": "Medium",
-        "sprint_id": null,
-        "sprint_logs": [],
-        "status": "Todo",
-        "title": "M5: PDF",
-        "updated_at": "2026-11-30T19:52:57.299906597Z"
-      },
-      {
-        "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
         "card_number": 30,
-        "column_id": "11beafe1-86a6-47bf-a5b9-ebc89e2f83d7",
-        "completed_at": null,
+        "column_id": "f19ac126-fdbe-4745-a184-62d86e322fd1",
+        "completed_at": "2026-12-01T13:08:38.136476626Z",
         "created_at": "2026-11-30T19:52:57.311570307Z",
-        "description": "Open question in spec. MuPDF makes the default binary AGPL; pdfium-render is Apache-2.0/MIT but needs the pdfium library at runtime. Decide before M5 work starts, then update the spec.",
+        "description": "Decided 2026-12-01: MuPDF via the `mupdf` crate (0.8), behind the default `pdf` feature. Source is MIT (LICENSE added); binaries built with `pdf` are AGPL-3.0, and --no-default-features gives an MIT-only build. Reasons: compiled into the binary so `cargo install` needs no runtime library (pdfium-render needs libpdfium installed), and its structured text gives per-character font, size, monospace/bold flags and positions that map onto the spec's heuristics. A trial build (37 s, gcc + libclang, no clang binary needed) extracted the right spans from tests/fixtures/sample.pdf. Note for the parser: MuPDF's y axis grows downward.",
         "due_date": null,
         "id": "378394aa-4467-4e2b-af52-5d652a63268e",
         "labels": [
           "M5"
         ],
         "points": null,
-        "position": 29,
+        "position": 28,
         "prefix": "RSVP",
         "priority": "High",
         "sprint_id": null,
         "sprint_logs": [],
-        "status": "Todo",
-        "title": "Decide PDF backend (MuPDF AGPL vs pdfium-render)",
-        "updated_at": "2026-11-30T19:52:57.311570307Z"
+        "status": "Done",
+        "title": "Decide PDF backend: MuPDF (decided)",
+        "updated_at": "2026-12-01T13:08:38.136476511Z"
       },
       {
         "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
         "card_number": 31,
-        "column_id": "11beafe1-86a6-47bf-a5b9-ebc89e2f83d7",
-        "completed_at": null,
+        "column_id": "f19ac126-fdbe-4745-a184-62d86e322fd1",
+        "completed_at": "2026-12-01T13:24:26.177962792Z",
         "created_at": "2026-11-30T19:52:57.321445399Z",
         "description": "parse/pdf.rs behind the `pdf` feature. Text spans with font and position; paragraph break on vertical gap > 1.5 × line height; join words hyphenated across lines. Clear error (mentioning OCR is unsupported) when there is no extractable text.",
         "due_date": null,
         "id": "18bbdef8-e1be-46f0-b22b-b6191b501699",
+        "labels": [
+          "M5"
+        ],
+        "points": null,
+        "position": 29,
+        "prefix": "RSVP",
+        "priority": "Medium",
+        "sprint_id": null,
+        "sprint_logs": [],
+        "status": "Done",
+        "title": "PDF span extraction, paragraphs and hyphenation",
+        "updated_at": "2026-12-01T13:24:26.177962677Z"
+      },
+      {
+        "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
+        "card_number": 32,
+        "column_id": "f19ac126-fdbe-4745-a184-62d86e322fd1",
+        "completed_at": "2026-12-01T13:25:20.159624960Z",
+        "created_at": "2026-11-30T19:52:57.330642084Z",
+        "description": "Drop running headers, footers and page numbers: text repeated at the same position on most pages, or a lone number near the page edge.",
+        "due_date": null,
+        "id": "96abe5a9-8a0a-4fb2-9cb0-3422c2868255",
         "labels": [
           "M5"
         ],
@@ -713,19 +712,19 @@
         "priority": "Medium",
         "sprint_id": null,
         "sprint_logs": [],
-        "status": "Todo",
-        "title": "PDF span extraction, paragraphs and hyphenation",
-        "updated_at": "2026-11-30T19:52:57.321445399Z"
+        "status": "Done",
+        "title": "PDF noise removal",
+        "updated_at": "2026-12-01T13:25:20.159624908Z"
       },
       {
         "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
-        "card_number": 32,
-        "column_id": "11beafe1-86a6-47bf-a5b9-ebc89e2f83d7",
-        "completed_at": null,
-        "created_at": "2026-11-30T19:52:57.330642084Z",
-        "description": "Drop running headers, footers and page numbers: text repeated at the same position on most pages, or a lone number near the page edge.",
+        "card_number": 33,
+        "column_id": "f19ac126-fdbe-4745-a184-62d86e322fd1",
+        "completed_at": "2026-12-01T13:27:57.177036051Z",
+        "created_at": "2026-11-30T19:52:57.339573363Z",
+        "description": "Monospace runs → Block::Code with line breaks and indentation rebuilt from x offsets. Font size above body size → Heading, level by size rank. --no-detect disables both. Acceptance: a PDF with monospace code gives a Block::Code with its line breaks kept.",
         "due_date": null,
-        "id": "96abe5a9-8a0a-4fb2-9cb0-3422c2868255",
+        "id": "a6656de4-e5bb-48e4-9b61-358812e78bc4",
         "labels": [
           "M5"
         ],
@@ -735,19 +734,19 @@
         "priority": "Medium",
         "sprint_id": null,
         "sprint_logs": [],
-        "status": "Todo",
-        "title": "PDF noise removal",
-        "updated_at": "2026-11-30T19:52:57.330642084Z"
+        "status": "Done",
+        "title": "PDF code and heading detection, --no-detect",
+        "updated_at": "2026-12-01T13:27:57.177036005Z"
       },
       {
         "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
-        "card_number": 33,
-        "column_id": "11beafe1-86a6-47bf-a5b9-ebc89e2f83d7",
-        "completed_at": null,
-        "created_at": "2026-11-30T19:52:57.339573363Z",
-        "description": "Monospace runs → Block::Code with line breaks and indentation rebuilt from x offsets. Font size above body size → Heading, level by size rank. --no-detect disables both. Acceptance: a PDF with monospace code gives a Block::Code with its line breaks kept.",
+        "card_number": 34,
+        "column_id": "f19ac126-fdbe-4745-a184-62d86e322fd1",
+        "completed_at": "2026-12-01T13:35:46.644488327Z",
+        "created_at": "2026-11-30T19:52:57.349733844Z",
+        "description": "Walk every acceptance criterion in spec.md and tick it; clippy -D warnings and cargo test clean; build with and without the `pdf` feature. Settle the remaining open questions (binary name, `lines` default for short blocks).",
         "due_date": null,
-        "id": "a6656de4-e5bb-48e4-9b61-358812e78bc4",
+        "id": "dc7abf9b-b56c-4e43-b7d7-cda362aa03ca",
         "labels": [
           "M5"
         ],
@@ -757,21 +756,22 @@
         "priority": "Medium",
         "sprint_id": null,
         "sprint_logs": [],
-        "status": "Todo",
-        "title": "PDF code and heading detection, --no-detect",
-        "updated_at": "2026-11-30T19:52:57.339573363Z"
+        "status": "Done",
+        "title": "Final acceptance pass",
+        "updated_at": "2026-12-01T13:35:46.644488281Z"
       },
       {
         "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
-        "card_number": 34,
-        "column_id": "11beafe1-86a6-47bf-a5b9-ebc89e2f83d7",
-        "completed_at": null,
-        "created_at": "2026-11-30T19:52:57.349733844Z",
-        "description": "Walk every acceptance criterion in spec.md and tick it; clippy -D warnings and cargo test clean; build with and without the `pdf` feature. Settle the remaining open questions (binary name, `lines` default for short blocks).",
+        "card_number": 29,
+        "column_id": "f19ac126-fdbe-4745-a184-62d86e322fd1",
+        "completed_at": "2026-12-01T13:35:46.660584757Z",
+        "created_at": "2026-11-30T19:52:57.299906597Z",
+        "description": "Span extraction, code and heading detection, noise removal, --no-detect. Behind the `pdf` cargo feature. See spec.md › PDF heuristics.",
         "due_date": null,
-        "id": "dc7abf9b-b56c-4e43-b7d7-cda362aa03ca",
+        "id": "4a938432-605e-4841-8204-f100e9aa0ecc",
         "labels": [
-          "M5"
+          "M5",
+          "milestone"
         ],
         "points": null,
         "position": 33,
@@ -779,9 +779,9 @@
         "priority": "Medium",
         "sprint_id": null,
         "sprint_logs": [],
-        "status": "Todo",
-        "title": "Final acceptance pass",
-        "updated_at": "2026-11-30T19:52:57.349733844Z"
+        "status": "Done",
+        "title": "M5: PDF",
+        "updated_at": "2026-12-01T13:35:46.660584710Z"
       }
     ],
     "columns": [
