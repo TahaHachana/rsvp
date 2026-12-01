@@ -91,11 +91,11 @@ pub struct Document {
 
 ## Input parsers
 
-The format comes from the file extension, overridable with `--format`. Stdin is read as plain text.
+The format comes from the file extension (case-insensitive: `.txt`/`.text`, `.md`/`.markdown`, `.pdf`), overridable with `--format`. Stdin and unknown extensions are read as plain text. Text input must be UTF-8; a leading byte-order mark is dropped, and invalid UTF-8 is a clear error rather than a lossy guess.
 
 | Format | Crate | Structure detection |
 | --- | --- | --- |
-| Plain text (`.txt`, stdin) | none | Blank line = paragraph break. A run of 2+ lines indented 4+ spaces or a tab = `Block::Code`. |
+| Plain text (`.txt`, stdin) | none | Blank line = paragraph break. A run of 2+ lines indented 4+ columns (tabs advance to the next multiple of 4) = `Block::Code`; blank lines inside the run belong to it, as in Markdown. Code lines have tabs expanded and their common indentation removed. A single indented line is prose. |
 | Markdown (`.md`) | `pulldown-cmark` (with tables and math options) | Map events directly: fenced/indented code, tables, display math, images, headings, lists, quotes. Front matter is skipped. |
 | PDF (`.pdf`) | `mupdf` bindings (fallback: `pdfium-render`) | Heuristics on text spans, below. |
 

@@ -115,6 +115,20 @@ pub struct Document {
     pub source: SourceMeta,
 }
 
+impl Document {
+    /// A document with an empty index. The sentence, paragraph and heading
+    /// index is built once after parsing (RSVP-19).
+    pub fn new(units: Vec<Unit>, source: SourceMeta) -> Self {
+        Self {
+            units,
+            sentences: Vec::new(),
+            paragraphs: Vec::new(),
+            headings: Vec::new(),
+            source,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct SourceMeta {
     /// `None` when reading stdin.
