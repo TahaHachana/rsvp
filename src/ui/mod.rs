@@ -53,6 +53,8 @@ pub struct UiState {
     flash: Option<(String, Instant)>,
     /// Digits typed after `g`, while the percentage prompt is open.
     pub percent_input: Option<String>,
+    /// Focus mode: both bars hidden.
+    pub focus: bool,
 }
 
 impl UiState {
@@ -85,36 +87,54 @@ pub fn render(frame: &mut Frame, player: &Player, ui: &mut UiState, theme: &Them
         frame.render_widget(too_small(area), middle(area));
         return;
     }
+    // Bars take the top and bottom rows unless focus mode hides them.
+    let row = |y| Rect {
+        y,
+        height: 1,
+        ..area
+    };
+    let (top, body, bottom) = if ui.focus {
+        (None, area, None)
+    } else {
+        let body = Rect {
+            y: area.y + 1,
+            height: area.height - 2,
+            ..area
+        };
+        (Some(row(area.y)), body, Some(row(area.bottom() - 1)))
+    };
+
     match player.view() {
         View::Panel(block) => {
             ui.panel.open(player.position(), block, theme);
-            panel::render(block, area, frame.buffer_mut(), &mut ui.panel, theme);
+            panel::render(block, body, frame.buffer_mut(), &mut ui.panel, theme);
         }
         View::Peek { units, current } => {
-            peek::render(units, current, area, frame.buffer_mut(), theme);
+            peek::render(units, current, body, frame.buffer_mut(), theme);
         }
         view => {
             ui.panel.close();
             let reader = reader::Reader::new(view, theme).quote(player.quote_depth());
-            frame.render_widget(reader, area);
+            frame.render_widget(reader, body);
         }
     }
-    // The bottom row: the percentage prompt, else a status message.
-    let row = Rect {
-        y: area.bottom() - 1,
-        height: 1,
-        ..area
-    };
-    let bottom = match (&ui.percent_input, ui.message(Instant::now())) {
+
+    // The percentage prompt, else a status message: in the bottom bar, or
+    // on the bottom row in focus mode.
+    let message = match (&ui.percent_input, ui.message(Instant::now())) {
         (Some(digits), _) => Some((format!("go to {digits}▏%"), theme.accent)),
         (None, Some(message)) => Some((message.to_owned(), theme.dim)),
         (None, None) => None,
     };
-    if let Some((text, colour)) = bottom {
+    if let (Some(top), Some(bottom)) = (top, bottom) {
+        bars::render_top(player, top, frame.buffer_mut(), theme);
+        let message = message.as_ref().map(|(t, c)| (t.as_str(), *c));
+        bars::render_bottom(player, message, bottom, frame.buffer_mut(), theme);
+    } else if let Some((text, colour)) = message {
         let text = Paragraph::new(text)
             .alignment(Alignment::Center)
             .style(Style::default().fg(colour));
-        frame.render_widget(text, row);
+        frame.render_widget(text, row(area.bottom() - 1));
     }
 }
 
@@ -264,6 +284,14 @@ mod tests {
         let mut t = Terminal::new(TestBackend::new(80, 24)).unwrap();
         t.draw(|f| render(f, &p, &mut ui, &Theme::default()))
             .unwrap();
+        let last = screen(&t).lines().last().unwrap().to_owned();
+        assert!(last.contains("code: timed"), "in the bottom bar: {last}");
+        assert!(last.contains("300 wpm"), "with the stats kept: {last}");
+
+        // Focus mode: no bars, the message alone on the bottom row.
+        ui.focus = true;
+        t.draw(|f| render(f, &p, &mut ui, &Theme::default()))
+            .unwrap();
         let last = screen(&t).lines().last().unwrap().trim().to_owned();
         assert_eq!(last, "code: timed");
     }
@@ -277,8 +305,31 @@ mod tests {
         let mut t = Terminal::new(TestBackend::new(80, 24)).unwrap();
         t.draw(|f| render(f, &p, &mut ui, &Theme::default()))
             .unwrap();
-        let last = screen(&t).lines().last().unwrap().trim().to_owned();
-        assert_eq!(last, "go to 42▏%");
+        let last = screen(&t).lines().last().unwrap().to_owned();
+        assert!(last.contains("go to 42▏%"), "{last}");
+        assert!(!last.contains("code: timed"), "{last}");
+    }
+
+    #[test]
+    fn bars_frame_the_reader_and_focus_hides_them() {
+        let p = player("Hello there");
+        let mut ui = UiState::default();
+        let mut t = Terminal::new(TestBackend::new(80, 24)).unwrap();
+        t.draw(|f| render(f, &p, &mut ui, &Theme::default()))
+            .unwrap();
+        let rows: Vec<String> = screen(&t).lines().map(str::to_owned).collect();
+        assert_eq!(rows[0].trim(), "stdin");
+        assert!(rows[23].contains("0% · 300 wpm"), "{}", rows[23]);
+        // Body is rows 1..23: the reading row is 1 + 22 / 2 = 12.
+        assert!(rows[12].contains("Hello"));
+
+        ui.focus = true;
+        t.draw(|f| render(f, &p, &mut ui, &Theme::default()))
+            .unwrap();
+        let rows: Vec<String> = screen(&t).lines().map(str::to_owned).collect();
+        assert_eq!(rows[0].trim(), "");
+        assert_eq!(rows[23].trim(), "");
+        assert!(rows[12].contains("Hello"), "full height: 24 / 2 = 12");
     }
 
     #[test]

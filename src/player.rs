@@ -103,6 +103,9 @@ pub struct Player {
     quote_depths: Vec<u8>,
     /// The state to return to when peek closes.
     peek_return: Option<State>,
+    /// `remaining[i]`: display time of units `i..` at full speed, in base
+    /// intervals. Blocks count as zero.
+    remaining: Vec<f64>,
 }
 
 impl Player {
@@ -111,6 +114,7 @@ impl Player {
     pub fn new(doc: Document, timing: Timing, blocks: BlockSettings, wpm: u32) -> Self {
         let first = next_shown(&doc.units, 0);
         let quote_depths = quote_depths(&doc.units);
+        let remaining = remaining_factors(&doc.units, &timing);
         Self {
             pos: first.unwrap_or(0),
             phase: Phase::Unit,
@@ -128,6 +132,7 @@ impl Player {
             last_skipped: None,
             quote_depths,
             peek_return: None,
+            remaining,
         }
     }
 
@@ -364,6 +369,31 @@ impl Player {
         start..end
     }
 
+    /// Estimated reading time from the current unit to the end at the
+    /// current speed, without the ramp. Blocks count as zero, since how
+    /// long they stay open is up to the reader.
+    pub fn time_left(&self) -> Duration {
+        let factor = self.remaining.get(self.pos).copied().unwrap_or(0.0);
+        timing::base(self.wpm).mul_f64(factor)
+    }
+
+    /// Titles of the headings the current unit is under, outermost first:
+    /// the last heading of each level above, dropping deeper ones whenever a
+    /// shallower heading starts a new section.
+    pub fn heading_path(&self) -> Vec<&str> {
+        let mut path: Vec<(u8, &str)> = Vec::new();
+        for (index, level, text) in &self.doc.headings {
+            if *index > self.pos {
+                break;
+            }
+            while path.last().is_some_and(|(l, _)| l >= level) {
+                path.pop();
+            }
+            path.push((*level, text));
+        }
+        path.into_iter().map(|(_, t)| t).collect()
+    }
+
     /// Sets the speed, clamped to `MIN_WPM..=MAX_WPM`. The current step
     /// keeps its deadline; the new speed applies from the next one.
     pub fn set_wpm(&mut self, wpm: u32) {
@@ -510,6 +540,21 @@ impl Player {
             _ => 0,
         }
     }
+}
+
+/// Suffix sums of each unit's display time in base intervals at full
+/// speed: element `i` covers units `i..`, with one extra zero at the end.
+fn remaining_factors(units: &[Unit], timing: &Timing) -> Vec<f64> {
+    // At 60 WPM the base interval is one second, so a duration in seconds
+    // is the factor itself. `usize::MAX` means past the ramp.
+    let mut out = vec![0.0; units.len() + 1];
+    for i in (0..units.len()).rev() {
+        let factor = timing
+            .duration(units, i, 60, usize::MAX)
+            .map_or(0.0, |d| d.as_secs_f64());
+        out[i] = out[i + 1] + factor;
+    }
+    out
 }
 
 /// Whether a unit is ever on screen. Paragraph, section and quote markers
@@ -1221,6 +1266,55 @@ mod tests {
             .collect();
         assert_eq!(words, ["One", "two.", "Three", "four."]);
         assert!(matches!(&units[current], Unit::Word(w) if w.text == "Three"));
+    }
+
+    #[test]
+    fn time_left_follows_position_and_speed() {
+        let t0 = Instant::now();
+        // Four 4-letter words: 1.0 base interval each.
+        let mut p = player(vec![
+            word("aaaa"),
+            word("bbbb"),
+            code(&["x"]),
+            word("cccc"),
+            word("dddd"),
+        ]);
+        assert_eq!(
+            p.time_left(),
+            ms(800),
+            "4 × 200 ms; the block counts as zero"
+        );
+        p.jump_to(3, t0);
+        assert_eq!(p.time_left(), ms(400));
+        p.set_wpm(600);
+        assert_eq!(p.time_left(), ms(200));
+        assert_eq!(player(vec![]).time_left(), Duration::ZERO);
+    }
+
+    #[test]
+    fn heading_path_tracks_sections() {
+        let units = crate::parse::markdown::units(
+            "# Book\n\nA\n\n## Ch 1\n\nB\n\n### Sec\n\nC\n\n## Ch 2\n\nD",
+            &crate::normalize::NormalizeOptions::default(),
+        );
+        let doc = Document::new(units, SourceMeta::new(None, Format::Markdown, b""));
+        let mut p = Player::new(doc, Timing::default(), BlockSettings::default(), 300);
+        let t0 = Instant::now();
+        let at = |p: &mut Player, word: &str| {
+            let i = p
+                .document()
+                .units
+                .iter()
+                .position(|u| matches!(u, Unit::Word(w) if w.text == word))
+                .unwrap();
+            p.jump_to(i, t0);
+            p.heading_path().join(" › ")
+        };
+        assert_eq!(at(&mut p, "A"), "Book");
+        assert_eq!(at(&mut p, "B"), "Book › Ch 1");
+        assert_eq!(at(&mut p, "C"), "Book › Ch 1 › Sec");
+        assert_eq!(at(&mut p, "D"), "Book › Ch 2", "Sec is dropped");
+        assert!(player(vec![word("aaaa")]).heading_path().is_empty());
     }
 
     #[test]

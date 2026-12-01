@@ -79,6 +79,7 @@ pub fn handle_key(player: &mut Player, ui: &mut UiState, key: KeyEvent, now: Ins
         KeyCode::Char(' ') => player.toggle(now),
         KeyCode::Char('g') => ui.percent_input = Some(String::new()),
         KeyCode::Char('p') => player.peek(),
+        KeyCode::Char('f') => ui.focus = !ui.focus,
         KeyCode::Left | KeyCode::Right => {
             let by = if key.modifiers.contains(KeyModifiers::SHIFT) {
                 Seek::Sentence
@@ -500,6 +501,15 @@ mod tests {
             handle_key(&mut p, &mut ui, press(KeyCode::Char('q')), now),
             Action::Quit
         );
+    }
+
+    #[test]
+    fn f_toggles_focus_mode() {
+        let (mut p, mut ui) = (long_player(), UiState::default());
+        keys(&mut p, &mut ui, &[KeyCode::Char('f')]);
+        assert!(ui.focus);
+        keys(&mut p, &mut ui, &[KeyCode::Char('f')]);
+        assert!(!ui.focus);
     }
 
     #[test]
