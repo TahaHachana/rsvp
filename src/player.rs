@@ -18,6 +18,7 @@ use std::time::{Duration, Instant};
 
 use crate::blocks::{self, BlockSettings, Policy, SKIP_PLACEHOLDER};
 use crate::model::{quote_depths, Block, BlockKind, BreakKind, Document, Unit};
+use crate::normalize::{seek_back, seek_forward};
 use crate::timing::{self, Timing};
 
 pub const MIN_WPM: u32 = 50;
@@ -59,6 +60,15 @@ pub enum View<'a> {
     Line { block: &'a Block, index: usize },
     Placeholder(&'a Block),
     Panel(&'a Block),
+}
+
+/// What a seek moves by.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Seek {
+    Word,
+    Sentence,
+    Paragraph,
+    Heading,
 }
 
 #[derive(Debug)]
@@ -228,6 +238,59 @@ impl Player {
         Some((kind, policy))
     }
 
+    /// Moves by a word, sentence, paragraph or heading. Back goes to the
+    /// start of the current sentence (paragraph, heading section) if past
+    /// it, otherwise the previous one. Returns whether the position changed.
+    pub fn seek(&mut self, by: Seek, forward: bool, now: Instant) -> bool {
+        let units = &self.doc.units;
+        let target = match (by, forward) {
+            (Seek::Word, true) => next_shown(units, self.pos + 1),
+            (Seek::Word, false) => prev_shown(units, self.pos),
+            (Seek::Sentence, true) => seek_forward(&self.doc.sentences, self.pos),
+            (Seek::Sentence, false) => seek_back(&self.doc.sentences, self.pos),
+            (Seek::Paragraph, true) => seek_forward(&self.doc.paragraphs, self.pos),
+            (Seek::Paragraph, false) => seek_back(&self.doc.paragraphs, self.pos),
+            (Seek::Heading, _) => {
+                let starts: Vec<usize> = self.doc.headings.iter().map(|h| h.0).collect();
+                if forward {
+                    seek_forward(&starts, self.pos)
+                } else {
+                    seek_back(&starts, self.pos)
+                }
+            }
+        };
+        match target {
+            Some(target) if target != self.pos => {
+                self.jump_to(target, now);
+                true
+            }
+            _ => false,
+        }
+    }
+
+    /// Moves to unit `target` (or the nearest shown unit after it, else the
+    /// last one). While playing, playback carries on from there with the
+    /// speed ramp restarted, and a block opens by its policy. Otherwise the
+    /// player is paused at the target: leaving an open block or the end by
+    /// seeking stops there until Space.
+    pub fn jump_to(&mut self, target: usize, now: Instant) {
+        let units = &self.doc.units;
+        let Some(target) = next_shown(units, target).or_else(|| prev_shown(units, units.len()))
+        else {
+            return;
+        };
+        let playing = self.state == State::Playing;
+        self.pos = target;
+        self.phase = Phase::Unit;
+        self.deadline = None;
+        if playing {
+            self.ramp_k = 0;
+            self.enter(now);
+        } else {
+            self.state = State::Paused;
+        }
+    }
+
     /// Sets the speed, clamped to `MIN_WPM..=MAX_WPM`. The current step
     /// keeps its deadline; the new speed applies from the next one.
     pub fn set_wpm(&mut self, wpm: u32) {
@@ -385,6 +448,11 @@ fn is_shown(unit: &Unit) -> bool {
             BreakKind::Paragraph | BreakKind::Section | BreakKind::QuoteStart | BreakKind::QuoteEnd
         )
     )
+}
+
+/// The last shown unit before `before`.
+fn prev_shown(units: &[Unit], before: usize) -> Option<usize> {
+    units[..before.min(units.len())].iter().rposition(is_shown)
 }
 
 /// The first shown unit at or after `from`.
@@ -857,6 +925,140 @@ mod tests {
         assert_eq!((p.position(), p.quote_depth()), (2, 1));
         p.tick(t1 + ramped(1, 1.0));
         assert_eq!((p.position(), p.quote_depth()), (4, 0));
+    }
+
+    /// "One two. Three four.¶Five six." with a heading, built through the
+    /// Markdown parser so the index is real.
+    fn nav_player() -> Player {
+        let units = crate::parse::markdown::units(
+            "# Start\n\nOne two. Three four.\n\n## Next\n\nFive six.",
+            &crate::normalize::NormalizeOptions::default(),
+        );
+        let doc = Document::new(units, SourceMeta::new(None, Format::Markdown, b""));
+        Player::new(doc, Timing::default(), BlockSettings::default(), 300)
+    }
+
+    fn text(p: &Player) -> String {
+        match p.current() {
+            Some(Unit::Word(w)) => w.text.clone(),
+            Some(Unit::Heading { text, .. }) => format!("# {text}"),
+            other => format!("{other:?}"),
+        }
+    }
+
+    #[test]
+    fn word_seek_steps_over_hidden_breaks() {
+        let t0 = Instant::now();
+        let mut p = nav_player();
+        assert_eq!(text(&p), "# Start");
+        assert!(p.seek(Seek::Word, true, t0));
+        assert_eq!(text(&p), "One", "paragraph break stepped over");
+        assert!(p.seek(Seek::Word, false, t0));
+        assert_eq!(text(&p), "# Start");
+        assert!(!p.seek(Seek::Word, false, t0), "nothing before the start");
+    }
+
+    #[test]
+    fn sentence_seek_back_twice_goes_one_further() {
+        let t0 = Instant::now();
+        let mut p = nav_player();
+        p.seek(Seek::Sentence, true, t0);
+        p.seek(Seek::Sentence, true, t0);
+        assert_eq!(text(&p), "Three");
+        p.seek(Seek::Word, true, t0);
+        assert_eq!(text(&p), "four.");
+        p.seek(Seek::Sentence, false, t0);
+        assert_eq!(text(&p), "Three", "back to the start of this sentence");
+        p.seek(Seek::Sentence, false, t0);
+        assert_eq!(text(&p), "One", "then the one before");
+    }
+
+    #[test]
+    fn paragraph_and_heading_seek() {
+        let t0 = Instant::now();
+        let mut p = nav_player();
+        p.seek(Seek::Paragraph, true, t0);
+        assert_eq!(text(&p), "One");
+        p.seek(Seek::Paragraph, true, t0);
+        assert_eq!(text(&p), "# Next");
+        p.seek(Seek::Heading, false, t0);
+        assert_eq!(text(&p), "# Start");
+        p.seek(Seek::Heading, true, t0);
+        assert_eq!(text(&p), "# Next");
+        assert!(
+            !p.seek(Seek::Heading, true, t0),
+            "no heading after the last"
+        );
+    }
+
+    #[test]
+    fn seeking_while_playing_keeps_playing_and_restarts_the_ramp() {
+        let t0 = Instant::now();
+        let mut p = nav_player();
+        p.play(t0);
+        let t1 = run_until(&mut p, t0, State::Finished, 3);
+        assert_eq!(p.state(), State::Playing);
+        p.seek(Seek::Paragraph, true, t1);
+        assert_eq!(p.state(), State::Playing);
+        // Heading: 2.0 base intervals, first step after the seek.
+        assert_eq!(p.next_deadline(), Some(t1 + ramped(0, 2.0)));
+    }
+
+    #[test]
+    fn seeking_while_paused_stays_paused() {
+        let t0 = Instant::now();
+        let mut p = nav_player();
+        p.seek(Seek::Sentence, true, t0);
+        assert_eq!(p.state(), State::Paused);
+        assert_eq!(p.next_deadline(), None);
+    }
+
+    #[test]
+    fn seeking_into_a_block_while_playing_opens_it_by_policy() {
+        let t0 = Instant::now();
+        let mut p = player(vec![
+            word("aaaa"),
+            para(),
+            code(&["x"]),
+            para(),
+            word("bbbb"),
+        ]);
+        p.play(t0);
+        p.seek(Seek::Word, true, t0);
+        assert_eq!(p.position(), 2);
+        assert_eq!(
+            p.view(),
+            View::Cue(BlockKind::Code),
+            "pause policy: cue first"
+        );
+
+        // Out of an open block by seeking: paused there.
+        let t1 = run_until(&mut p, t0, State::InBlock, 3);
+        p.seek(Seek::Word, true, t1);
+        assert_eq!((p.position(), p.state()), (4, State::Paused));
+    }
+
+    #[test]
+    fn seeking_back_from_the_end_pauses_there() {
+        let t0 = Instant::now();
+        let mut p = player(vec![word("aaaa"), word("bbbb")]);
+        p.play(t0);
+        run_until(&mut p, t0, State::Finished, 5);
+        assert_eq!(p.state(), State::Finished);
+        p.seek(Seek::Word, false, t0);
+        assert_eq!((p.position(), p.state()), (0, State::Paused));
+    }
+
+    #[test]
+    fn jump_to_clamps_to_shown_units() {
+        let t0 = Instant::now();
+        let mut p = player(vec![word("aaaa"), para(), word("bbbb"), para()]);
+        p.jump_to(1, t0);
+        assert_eq!(p.position(), 2, "hidden break: next shown unit");
+        p.jump_to(99, t0);
+        assert_eq!(p.position(), 2, "past the end: last shown unit");
+        p.jump_to(0, t0);
+        assert_eq!(p.position(), 0);
     }
 
     #[test]

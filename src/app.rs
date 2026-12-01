@@ -6,7 +6,7 @@ use ratatui::crossterm::event::{self, Event, KeyCode, KeyEvent, KeyEventKind, Ke
 use ratatui::DefaultTerminal;
 
 use crate::blocks::kind_name;
-use crate::player::{Player, State};
+use crate::player::{Player, Seek, State};
 use crate::ui::{self, Theme, UiState};
 
 /// WPM change per key press.
@@ -62,6 +62,26 @@ pub fn handle_key(player: &mut Player, ui: &mut UiState, key: KeyEvent, now: Ins
         // Raw mode turns Ctrl+C into a key press instead of a signal.
         KeyCode::Char('c') if key.modifiers.contains(KeyModifiers::CONTROL) => return Action::Quit,
         KeyCode::Char(' ') => player.toggle(now),
+        KeyCode::Left | KeyCode::Right => {
+            let by = if key.modifiers.contains(KeyModifiers::SHIFT) {
+                Seek::Sentence
+            } else {
+                Seek::Word
+            };
+            player.seek(by, key.code == KeyCode::Right, now);
+        }
+        KeyCode::Char('[') => {
+            player.seek(Seek::Paragraph, false, now);
+        }
+        KeyCode::Char(']') => {
+            player.seek(Seek::Paragraph, true, now);
+        }
+        KeyCode::Char('{') => {
+            player.seek(Seek::Heading, false, now);
+        }
+        KeyCode::Char('}') => {
+            player.seek(Seek::Heading, true, now);
+        }
         KeyCode::Char('b') => match player.cycle_policy(now) {
             Some((kind, policy)) => {
                 ui.flash(format!("{}: {}", kind_name(kind), policy.name()), now);
@@ -293,6 +313,41 @@ mod tests {
         assert_eq!(p.state(), State::InBlock);
         handle_key(&mut p, &mut ui, press(KeyCode::Char('e')), t1);
         assert_eq!(ui.message(t1), Some("no skipped block to expand"));
+    }
+
+    #[test]
+    fn seek_keys() {
+        let units = crate::parse::markdown::units(
+            "# A\n\nOne two. Three.\n\nFour.\n\n# B\n\nFive.",
+            &NormalizeOptions::default(),
+        );
+        let doc = Document::new(units, SourceMeta::new(None, Format::Markdown, b""));
+        let mut p = Player::new(doc, Timing::default(), BlockSettings::default(), 300);
+        let mut ui = UiState::default();
+        let now = Instant::now();
+        let text = |p: &Player| match p.current() {
+            Some(crate::model::Unit::Word(w)) => w.text.clone(),
+            Some(crate::model::Unit::Heading { text, .. }) => format!("# {text}"),
+            _ => String::new(),
+        };
+        let shift = |code| KeyEvent::new(code, KeyModifiers::SHIFT);
+
+        handle_key(&mut p, &mut ui, press(KeyCode::Right), now);
+        assert_eq!(text(&p), "One");
+        handle_key(&mut p, &mut ui, shift(KeyCode::Right), now);
+        assert_eq!(text(&p), "Three.");
+        handle_key(&mut p, &mut ui, shift(KeyCode::Left), now);
+        assert_eq!(text(&p), "One");
+        handle_key(&mut p, &mut ui, press(KeyCode::Char(']')), now);
+        assert_eq!(text(&p), "Four.");
+        handle_key(&mut p, &mut ui, press(KeyCode::Char('[')), now);
+        assert_eq!(text(&p), "One");
+        handle_key(&mut p, &mut ui, press(KeyCode::Char('}')), now);
+        assert_eq!(text(&p), "# B");
+        handle_key(&mut p, &mut ui, press(KeyCode::Char('{')), now);
+        assert_eq!(text(&p), "# A");
+        handle_key(&mut p, &mut ui, press(KeyCode::Left), now);
+        assert_eq!(text(&p), "# A", "nothing before the start");
     }
 
     #[test]

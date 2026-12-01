@@ -204,7 +204,7 @@ The word is split into grapheme clusters, and the "letters" are its alphanumeric
 
 - Seek by word, sentence or paragraph, backward and forward, using the document index. Seeking back goes to the start of the current sentence or paragraph if the reader is past it, otherwise to the previous one, like a media player's back button.
 - Jump to the next or previous heading, and to a percentage (`g` then digits).
-- Seeking while playing keeps playing. Seeking into a block opens it according to its policy.
+- Seeking while playing keeps playing, with the speed ramp restarted, and seeking into a block opens it according to its policy (cue first for `pause`/`timed`). Seeking while paused, from an open block, or from the end leaves the player paused at the target; a block there shows its label until Space. Word seeks step over paragraph and quote markers.
 - **Peek:** shows the current paragraph as wrapped text with the current word highlighted. Playback is paused while peeking.
 
 ## TUI, keybindings, CLI and config
