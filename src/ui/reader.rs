@@ -110,9 +110,15 @@ impl Widget for Reader<'_> {
                 draw_centered(&format!("⟨{}⟩", block_label(block)), area, y, dim, buf);
             }
             // `ui::render` draws peek itself.
-            View::Unit(Unit::Break(_)) | View::Nothing | View::Peek { .. } => guides = false,
+            View::Unit(Unit::Break(_))
+            | View::Nothing
+            | View::Peek { .. }
+            | View::ChapterCard { .. } => guides = false,
         }
-        if !matches!(self.view, View::Nothing | View::Peek { .. }) {
+        if !matches!(
+            self.view,
+            View::Nothing | View::Peek { .. } | View::ChapterCard { .. }
+        ) {
             draw_quote_marks(self.quote, area, pivot_x, y, dim, buf);
         }
         if guides {
@@ -233,7 +239,7 @@ fn draw_centered(text: &str, area: Rect, y: u16, style: Style, buf: &mut Buffer)
 }
 
 /// `text` cut to at most `max` columns, with `…` marking a cut.
-fn fit(text: &str, max: usize) -> String {
+pub fn fit(text: &str, max: usize) -> String {
     if text.width() <= max {
         return text.to_owned();
     }

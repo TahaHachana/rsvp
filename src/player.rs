@@ -17,7 +17,7 @@
 use std::time::{Duration, Instant};
 
 use crate::blocks::{self, BlockSettings, Policy, SKIP_PLACEHOLDER};
-use crate::model::{quote_depths, Block, BlockKind, BreakKind, Document, Unit};
+use crate::model::{quote_depths, Block, BlockKind, BreakKind, Chapter, Document, Unit};
 use crate::normalize::{seek_back, seek_forward};
 use crate::timing::{self, Timing};
 
@@ -70,6 +70,13 @@ pub enum View<'a> {
         units: &'a [Unit],
         current: usize,
     },
+    /// Paused at the start of a new chapter: its position among the
+    /// chapters and its title.
+    ChapterCard {
+        number: usize,
+        total: usize,
+        title: &'a str,
+    },
 }
 
 /// What a seek moves by.
@@ -108,6 +115,12 @@ pub struct Player {
     /// `remaining[i]`: display time of units `i..` at full speed, in base
     /// intervals. Blocks count as zero.
     remaining: Vec<f64>,
+    /// Pause at each new chapter (config `chapter_pause`).
+    chapter_pause: bool,
+    /// Unit indices where chapters start.
+    chapter_starts: Vec<usize>,
+    /// Paused on a chapter's card, before entering its first unit.
+    on_card: bool,
 }
 
 impl Player {
@@ -117,6 +130,11 @@ impl Player {
         let first = next_shown(&doc.units, 0);
         let quote_depths = quote_depths(&doc.units);
         let remaining = remaining_factors(&doc.units, &timing);
+        let chapter_starts = doc
+            .chapter_indices()
+            .into_iter()
+            .map(|i| doc.toc[i].unit)
+            .collect();
         Self {
             pos: first.unwrap_or(0),
             phase: Phase::Unit,
@@ -136,6 +154,9 @@ impl Player {
             peek_return: None,
             held: false,
             remaining,
+            chapter_pause: true,
+            chapter_starts,
+            on_card: false,
         }
     }
 
@@ -174,6 +195,15 @@ impl Player {
         let Some(unit) = self.current() else {
             return View::Nothing;
         };
+        if self.on_card && self.state == State::Paused {
+            if let Some(ch) = self.chapter() {
+                return View::ChapterCard {
+                    number: ch.number,
+                    total: ch.total,
+                    title: &ch.section.title,
+                };
+            }
+        }
         if self.state == State::Peek {
             let range = self.paragraph_range();
             return View::Peek {
@@ -202,6 +232,7 @@ impl Player {
         if self.state != State::Paused {
             return;
         }
+        self.on_card = false;
         self.state = State::Playing;
         self.ramp_k = 0;
         match self.phase {
@@ -279,7 +310,7 @@ impl Player {
             (Seek::Paragraph, true) => seek_forward(&self.doc.paragraphs, self.pos),
             (Seek::Paragraph, false) => seek_back(&self.doc.paragraphs, self.pos),
             (Seek::Heading, _) => {
-                let starts: Vec<usize> = self.doc.headings.iter().map(|h| h.0).collect();
+                let starts: Vec<usize> = self.doc.toc.iter().map(|s| s.unit).collect();
                 if forward {
                     seek_forward(&starts, self.pos)
                 } else {
@@ -308,6 +339,7 @@ impl Player {
             return;
         };
         let playing = self.state == State::Playing;
+        self.on_card = false;
         self.pos = target;
         self.phase = Phase::Unit;
         self.deadline = None;
@@ -405,21 +437,59 @@ impl Player {
         timing::base(self.wpm).mul_f64(factor)
     }
 
-    /// Titles of the headings the current unit is under, outermost first:
-    /// the last heading of each level above, dropping deeper ones whenever a
-    /// shallower heading starts a new section.
-    pub fn heading_path(&self) -> Vec<&str> {
+    /// Turns the pause at each new chapter on or off.
+    pub fn set_chapter_pause(&mut self, on: bool) {
+        self.chapter_pause = on;
+    }
+
+    /// Whether playback is stopped on a chapter's card.
+    pub fn on_chapter_card(&self) -> bool {
+        self.on_card && self.state == State::Paused
+    }
+
+    /// Estimated reading time from the current unit to the end of its
+    /// chapter, like [`Player::time_left`]. `None` outside any chapter.
+    pub fn chapter_time_left(&self) -> Option<Duration> {
+        self.chapter()?;
+        let toc = &self.doc.toc;
+        let end = self
+            .doc
+            .chapter_indices()
+            .into_iter()
+            .map(|i| toc[i].unit)
+            .find(|&unit| unit > self.pos)
+            .unwrap_or(self.doc.units.len());
+        let at = |i: usize| self.remaining.get(i).copied().unwrap_or(0.0);
+        let factor = (at(self.pos) - at(end)).max(0.0);
+        Some(timing::base(self.wpm).mul_f64(factor))
+    }
+
+    /// Titles of the table-of-contents sections the current unit is in,
+    /// outermost first: the last entry of each level above, dropping deeper
+    /// ones whenever a shallower entry starts a new section.
+    pub fn section_path(&self) -> Vec<&str> {
         let mut path: Vec<(u8, &str)> = Vec::new();
-        for (index, level, text) in &self.doc.headings {
-            if *index > self.pos {
+        for section in &self.doc.toc {
+            if section.unit > self.pos {
                 break;
             }
-            while path.last().is_some_and(|(l, _)| l >= level) {
+            while path.last().is_some_and(|(l, _)| *l >= section.level) {
                 path.pop();
             }
-            path.push((*level, text));
+            path.push((section.level, &section.title));
         }
         path.into_iter().map(|(_, t)| t).collect()
+    }
+
+    /// Index into the table of contents of the section the current unit is
+    /// in, if any.
+    pub fn current_section(&self) -> Option<usize> {
+        self.doc.section_at(self.pos)
+    }
+
+    /// The chapter the current unit is in, if any.
+    pub fn chapter(&self) -> Option<Chapter<'_>> {
+        self.doc.chapter_at(self.pos)
     }
 
     /// Sets the speed, clamped to `MIN_WPM..=MAX_WPM`. The current step
@@ -470,10 +540,23 @@ impl Player {
     }
 
     /// Moves to the next shown unit and starts it, or finishes.
+    /// Crossing into a new chapter stops on its card instead, if chapter
+    /// pauses are on.
     fn advance(&mut self, start: Instant) {
         match next_shown(&self.doc.units, self.pos + 1) {
             Some(next) => {
+                let crossed = self
+                    .chapter_starts
+                    .iter()
+                    .any(|&s| self.pos < s && s <= next);
                 self.pos = next;
+                if self.chapter_pause && crossed {
+                    self.state = State::Paused;
+                    self.phase = Phase::Unit;
+                    self.deadline = None;
+                    self.on_card = true;
+                    return;
+                }
                 self.state = State::Playing;
                 self.enter(start);
             }
@@ -1320,7 +1403,7 @@ mod tests {
     }
 
     #[test]
-    fn heading_path_tracks_sections() {
+    fn section_path_tracks_sections() {
         let units = crate::parse::markdown::units(
             "# Book\n\nA\n\n## Ch 1\n\nB\n\n### Sec\n\nC\n\n## Ch 2\n\nD",
             &crate::normalize::NormalizeOptions::default(),
@@ -1336,13 +1419,13 @@ mod tests {
                 .position(|u| matches!(u, Unit::Word(w) if w.text == word))
                 .unwrap();
             p.jump_to(i, t0);
-            p.heading_path().join(" › ")
+            p.section_path().join(" › ")
         };
         assert_eq!(at(&mut p, "A"), "Book");
         assert_eq!(at(&mut p, "B"), "Book › Ch 1");
         assert_eq!(at(&mut p, "C"), "Book › Ch 1 › Sec");
         assert_eq!(at(&mut p, "D"), "Book › Ch 2", "Sec is dropped");
-        assert!(player(vec![word("aaaa")]).heading_path().is_empty());
+        assert!(player(vec![word("aaaa")]).section_path().is_empty());
     }
 
     #[test]
@@ -1384,6 +1467,128 @@ mod tests {
         // Seeking back from the end shows real progress again.
         p.seek(Seek::Word, false, t0);
         assert!(p.percent() < 100);
+    }
+
+    #[test]
+    fn chapter_time_left_runs_to_the_next_chapter() {
+        let t0 = Instant::now();
+        // Chapter A: heading + 2 words; chapter B: heading + 1 word.
+        let units = vec![
+            Unit::Heading {
+                level: 1,
+                text: "A".into(),
+            },
+            word("aaaa"),
+            word("bbbb"),
+            Unit::Heading {
+                level: 1,
+                text: "B".into(),
+            },
+            word("cccc"),
+        ];
+        let mut p = player(units);
+        // From the first word of A: 2 words × 200 ms.
+        p.jump_to(1, t0);
+        assert_eq!(p.chapter_time_left(), Some(ms(400)));
+        // In B: heading excluded once past it; one word left.
+        p.jump_to(4, t0);
+        assert_eq!(p.chapter_time_left(), Some(ms(200)));
+        // No chapters at all.
+        assert_eq!(player(vec![word("aaaa")]).chapter_time_left(), None);
+    }
+
+    /// "# Pre" one word, "# One" one word, "## Sub" one word, "# Two" one word.
+    fn chaptered() -> Player {
+        let units = crate::parse::markdown::units(
+            "# Pre\n\naaaa\n\n# One\n\nbbbb\n\n## Sub\n\ncccc\n\n# Two\n\ndddd",
+            &crate::normalize::NormalizeOptions::default(),
+        );
+        let doc = Document::new(units, SourceMeta::new(None, Format::Markdown, b""));
+        Player::new(doc, Timing::default(), BlockSettings::default(), 300)
+    }
+
+    /// Plays until the state is `state`, returning the time.
+    fn play_until(p: &mut Player, now: Instant, state: State) -> Instant {
+        run_until(p, now, state, 50)
+    }
+
+    #[test]
+    fn playback_stops_on_a_card_at_each_new_chapter() {
+        let t0 = Instant::now();
+        let mut p = chaptered();
+        p.play(t0);
+        assert!(!p.on_chapter_card(), "no card for where reading starts");
+        let t1 = play_until(&mut p, t0, State::Paused);
+        assert!(p.on_chapter_card());
+        assert_eq!(
+            p.view(),
+            View::ChapterCard {
+                number: 2,
+                total: 3,
+                title: "One"
+            }
+        );
+        assert_eq!(p.next_deadline(), None);
+        assert!(matches!(p.current(), Some(Unit::Heading { text, .. }) if text == "One"));
+
+        // Space continues into the chapter's heading.
+        p.toggle(t1);
+        assert!(!p.on_chapter_card());
+        assert_eq!(p.state(), State::Playing);
+        assert!(matches!(p.view(), View::Unit(Unit::Heading { .. })));
+
+        // A sub-section is not a chapter: no card until "Two".
+        let t2 = play_until(&mut p, t1, State::Paused);
+        assert!(p.on_chapter_card());
+        assert!(matches!(
+            p.view(),
+            View::ChapterCard {
+                number: 3,
+                title: "Two",
+                ..
+            }
+        ));
+        p.toggle(t2);
+        play_until(&mut p, t2, State::Finished);
+    }
+
+    #[test]
+    fn seeking_never_shows_a_card() {
+        let t0 = Instant::now();
+        let mut p = chaptered();
+        p.play(t0);
+        p.seek(Seek::Heading, true, t0);
+        assert!(!p.on_chapter_card());
+        assert_eq!(p.state(), State::Playing);
+        // A card in view is cleared by a seek.
+        let mut p = chaptered();
+        p.play(t0);
+        play_until(&mut p, t0, State::Paused);
+        p.seek(Seek::Word, true, t0);
+        assert!(!p.on_chapter_card());
+        assert!(matches!(p.view(), View::Unit(_)));
+    }
+
+    #[test]
+    fn chapter_pause_can_be_turned_off() {
+        let t0 = Instant::now();
+        let mut p = chaptered();
+        p.set_chapter_pause(false);
+        p.play(t0);
+        play_until(&mut p, t0, State::Paused);
+        assert_eq!(p.state(), State::Finished, "played straight through");
+    }
+
+    #[test]
+    fn peek_from_a_card_returns_to_it() {
+        let t0 = Instant::now();
+        let mut p = chaptered();
+        p.play(t0);
+        play_until(&mut p, t0, State::Paused);
+        p.peek();
+        assert!(matches!(p.view(), View::Peek { .. }));
+        p.unpeek(t0);
+        assert!(p.on_chapter_card());
     }
 
     #[test]

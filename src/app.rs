@@ -7,6 +7,7 @@ use ratatui::DefaultTerminal;
 
 use crate::blocks::kind_name;
 use crate::player::{Player, Seek, State};
+use crate::ui::toc::TocState;
 use crate::ui::{self, Theme, UiState};
 
 /// WPM change per key press.
@@ -29,6 +30,9 @@ pub enum Action {
 pub fn handle_key(player: &mut Player, ui: &mut UiState, key: KeyEvent, now: Instant) -> Action {
     if key.kind != KeyEventKind::Press {
         return Action::Continue;
+    }
+    if ui.toc.is_some() {
+        return toc_keys(player, ui, key, now);
     }
     // Help takes only its own keys, and quitting.
     if ui.help {
@@ -99,6 +103,15 @@ pub fn handle_key(player: &mut Player, ui: &mut UiState, key: KeyEvent, now: Ins
             ui.help = true;
             player.hold();
         }
+        KeyCode::Char('t') => match player.current_section() {
+            _ if player.document().toc.is_empty() => {
+                ui.flash("no sections in this document", now);
+            }
+            current => {
+                ui.toc = Some(TocState::new(current.unwrap_or(0)));
+                player.hold();
+            }
+        },
         KeyCode::Left | KeyCode::Right => {
             let by = if key.modifiers.contains(KeyModifiers::SHIFT) {
                 Seek::Sentence
@@ -133,6 +146,41 @@ pub fn handle_key(player: &mut Player, ui: &mut UiState, key: KeyEvent, now: Ins
         // `=` is `+` without Shift on most layouts.
         KeyCode::Char('+' | '=') | KeyCode::Up => player.adjust_wpm(WPM_STEP),
         KeyCode::Char('-') | KeyCode::Down => player.adjust_wpm(-WPM_STEP),
+        _ => {}
+    }
+    Action::Continue
+}
+
+/// Handles a key while the table of contents is open: it takes only its
+/// own keys, and quitting. Enter jumps to the selected entry; closing
+/// resumes playback if opening it paused it.
+fn toc_keys(player: &mut Player, ui: &mut UiState, key: KeyEvent, now: Instant) -> Action {
+    let len = player.document().toc.len();
+    let Some(state) = &mut ui.toc else {
+        return Action::Continue;
+    };
+    let page = state.rows.max(1) as isize;
+    match key.code {
+        KeyCode::Char('j') | KeyCode::Down => state.select_by(1, len),
+        KeyCode::Char('k') | KeyCode::Up => state.select_by(-1, len),
+        KeyCode::PageDown => state.select_by(page, len),
+        KeyCode::PageUp => state.select_by(-page, len),
+        KeyCode::Home => state.select(0, len),
+        KeyCode::End => state.select(len, len),
+        KeyCode::Enter => {
+            if let Some(section) = player.document().toc.get(state.selected) {
+                let unit = section.unit;
+                player.jump_to(unit, now);
+            }
+            ui.toc = None;
+            player.release(now);
+        }
+        KeyCode::Char('t') | KeyCode::Esc => {
+            ui.toc = None;
+            player.release(now);
+        }
+        KeyCode::Char('q') => return Action::Quit,
+        KeyCode::Char('c') if key.modifiers.contains(KeyModifiers::CONTROL) => return Action::Quit,
         _ => {}
     }
     Action::Continue
@@ -568,6 +616,120 @@ mod tests {
             handle_key(&mut p, &mut ui, press(KeyCode::Char('q')), Instant::now()),
             Action::Quit
         );
+    }
+
+    /// Preface, Chapter 1 › 1.1, Chapter 2, twenty words each.
+    fn book() -> Player {
+        let md = format!(
+            "# Preface\n\n{w}\n\n# Chapter 1\n\n{w}\n\n## 1.1 First Steps\n\n{w}\n\n# Chapter 2\n\n{w}",
+            w = "word ".repeat(20)
+        );
+        let units = crate::parse::markdown::units(&md, &NormalizeOptions::default());
+        let doc = Document::new(units, SourceMeta::new(None, Format::Markdown, b""));
+        Player::new(doc, Timing::default(), BlockSettings::default(), 300)
+    }
+
+    fn section_title(p: &Player) -> String {
+        p.section_path()
+            .last()
+            .map(|s| (*s).to_owned())
+            .unwrap_or_default()
+    }
+
+    #[test]
+    fn t_opens_the_toc_on_the_current_section_and_pauses() {
+        let (mut p, mut ui) = (book(), UiState::default());
+        let now = Instant::now();
+        let ch1 = p.document().toc[1].unit;
+        p.jump_to(ch1 + 2, now);
+        p.play(now);
+        keys(&mut p, &mut ui, &[KeyCode::Char('t')]);
+        assert_eq!(ui.toc.map(|s| s.selected), Some(1));
+        assert_eq!(p.state(), State::Paused);
+        // Other keys do nothing while it is open.
+        keys(
+            &mut p,
+            &mut ui,
+            &[KeyCode::Char(' '), KeyCode::Char('f'), KeyCode::Right],
+        );
+        assert_eq!((p.state(), ui.focus), (State::Paused, false));
+        keys(&mut p, &mut ui, &[KeyCode::Esc]);
+        assert!(ui.toc.is_none());
+        assert_eq!(p.state(), State::Playing, "closing resumes");
+    }
+
+    #[test]
+    fn enter_jumps_to_the_selected_section() {
+        let (mut p, mut ui) = (book(), UiState::default());
+        let now = Instant::now();
+        p.play(now);
+        keys(
+            &mut p,
+            &mut ui,
+            &[
+                KeyCode::Char('t'),
+                KeyCode::Char('j'),
+                KeyCode::Down,
+                KeyCode::Enter,
+            ],
+        );
+        assert!(ui.toc.is_none());
+        assert_eq!(section_title(&p), "1.1 First Steps");
+        assert_eq!(
+            p.state(),
+            State::Playing,
+            "was playing: carries on from there"
+        );
+
+        // From paused, it stays paused at the section.
+        p.pause();
+        keys(
+            &mut p,
+            &mut ui,
+            &[KeyCode::Char('t'), KeyCode::End, KeyCode::Enter],
+        );
+        assert_eq!(
+            (section_title(&p), p.state()),
+            ("Chapter 2".to_owned(), State::Paused)
+        );
+    }
+
+    #[test]
+    fn toc_selection_is_clamped_and_pages() {
+        let (mut p, mut ui) = (book(), UiState::default());
+        keys(
+            &mut p,
+            &mut ui,
+            &[
+                KeyCode::Char('t'),
+                KeyCode::Up,
+                KeyCode::Char('k'),
+                KeyCode::Home,
+            ],
+        );
+        assert_eq!(ui.toc.map(|s| s.selected), Some(0));
+        keys(&mut p, &mut ui, &[KeyCode::PageDown]);
+        assert_eq!(
+            ui.toc.map(|s| s.selected),
+            Some(3),
+            "a page of 10 is clamped to the last"
+        );
+        keys(&mut p, &mut ui, &[KeyCode::PageUp, KeyCode::Char('t')]);
+        assert!(ui.toc.is_none());
+        keys(&mut p, &mut ui, &[KeyCode::Char('t')]);
+        assert_eq!(
+            handle_key(&mut p, &mut ui, press(KeyCode::Char('q')), Instant::now()),
+            Action::Quit
+        );
+    }
+
+    #[test]
+    fn t_without_sections_says_so() {
+        let (mut p, mut ui) = (long_player(), UiState::default());
+        let now = Instant::now();
+        handle_key(&mut p, &mut ui, press(KeyCode::Char('t')), now);
+        assert!(ui.toc.is_none());
+        assert_eq!(ui.message(now), Some("no sections in this document"));
     }
 
     #[test]

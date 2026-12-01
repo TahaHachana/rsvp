@@ -5,6 +5,7 @@ pub mod help;
 pub mod panel;
 pub mod peek;
 pub mod reader;
+pub mod toc;
 
 use ratatui::layout::{Alignment, Rect};
 use std::time::{Duration, Instant};
@@ -93,6 +94,8 @@ pub struct UiState {
     pub focus: bool,
     /// The help overlay is open.
     pub help: bool,
+    /// The table of contents overlay, while open.
+    pub toc: Option<toc::TocState>,
 }
 
 impl UiState {
@@ -155,6 +158,13 @@ pub fn render(frame: &mut Frame, player: &Player, ui: &mut UiState, theme: &Them
         View::Peek { units, current } => {
             peek::render(units, current, body, frame.buffer_mut(), theme);
         }
+        View::ChapterCard {
+            number,
+            total,
+            title,
+        } => {
+            toc::render_card(number, total, title, body, frame.buffer_mut(), theme);
+        }
         view => {
             ui.panel.close();
             let reader = reader::Reader::new(view, theme).quote(player.quote_depth());
@@ -178,6 +188,9 @@ pub fn render(frame: &mut Frame, player: &Player, ui: &mut UiState, theme: &Them
             .alignment(Alignment::Center)
             .style(Style::default().fg(colour));
         frame.render_widget(text, row(area.bottom() - 1));
+    }
+    if let Some(state) = &mut ui.toc {
+        toc::render_toc(player, state, area, frame.buffer_mut(), theme);
     }
     if ui.help {
         help::render(area, frame.buffer_mut(), theme);

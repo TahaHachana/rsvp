@@ -124,6 +124,7 @@ PDFs have no semantic structure, so the parser works from text spans with font a
 4. **Noise:** drop running headers, footers and page numbers, before paragraphs are built. A running header or footer is text in the top or bottom 15% of the page that repeats within 2 pt of the same height on more than half the pages (and at least two); digits are ignored when comparing, so `Page 3 of 10` matches `Page 4 of 10`. Text repeated mid-page is kept. A lone page number (digits or roman numerals, optionally `Page 3` or `- 3 -`) in the top or bottom 10% is dropped even in a one-page document.
 5. **Hyphenation:** join a word split by a hyphen at the end of a line when the hyphen follows a letter and the next line starts in lowercase (`compre-` + `hension`). Before a capital (`Franco-` + `Prussian`) the hyphen is kept.
 6. **Tables:** not detected in v1. They come through as words.
+7. **Table of contents:** the PDF's bookmarks (its outline) when it has any. Each bookmark points at a page and usually a top, which MuPDF reports in the same top-down space as line baselines; it maps to the first paragraph on that page at or below the top (within 2 pt), or the page's first paragraph if there's no top, or the first paragraph on a later page. Bookmarks past the end of the text are dropped. Nesting gives the level (capped at 6), and the bookmark's own title is used. Without bookmarks, or if the outline can't be read, the detected headings are the table of contents.
 
 `--no-detect` turns off steps 1 and 2 when the heuristics get it wrong. A PDF with no extractable text exits with a clear error that mentions OCR is unsupported. It changes the units, so for PDFs the resume parse key includes it (`…;detect=false`).
 
@@ -168,6 +169,7 @@ The player is a state machine driven by a monotonic clock, separate from renderi
 - Resuming replays the current unit with its full time and restarts the speed ramp.
 - WPM is clamped to 50–2000. A WPM change applies from the next unit; the one on screen keeps its deadline.
 - At the end, the last unit stays on screen and `Space` does nothing.
+- When playback crosses into a new chapter by itself, it stops on a card (`3 of 12`, the title, `Space ▸ continue`; not "Chapter 3", since the count includes a Preface or appendices); `Space` continues into the chapter. Opening a document, seeking and jumping never show the card, and a seek clears it. `chapter_pause = false` turns this off. The bottom bar's state reads `chapter` meanwhile.
 - The player reads no clock: every time-dependent call takes `now`, so tests drive it with exact instants.
 
 ### Timing
@@ -207,13 +209,23 @@ The word is split into grapheme clusters, and the "letters" are its alphanumeric
 - Seeking while playing keeps playing, with the speed ramp restarted, and seeking into a block opens it according to its policy (cue first for `pause`/`timed`). Seeking while paused, from an open block, or from the end leaves the player paused at the target; a block there shows its label until Space. Word seeks step over paragraph and quote markers.
 - **Peek:** shows the current paragraph as wrapped text with the current word highlighted (accent, bold, underlined), in a centred column at most 72 wide under a `peek · p or Esc to return` title. Headings, list cues and block labels appear inline as text. A paragraph taller than the screen scrolls so the current word's line stays in the middle. Playback is paused while peeking, and only `p`, `Esc` and quitting work. Closing peek returns to the previous state: playing resumes with the current word replayed, and an open `timed` block stays open with its countdown stopped.
 
+### Sections
+
+Long documents such as books need the reader to know where they are and to jump around by section.
+
+- **Table of contents:** every document has one. For PDFs it is the bookmarks (PDF heuristics, step 7), falling back to the detected headings; for Markdown and text it is the headings. It is kept beside the units and doesn't add to them, so section titles are never read twice.
+- **Chapters** are the entries at the smallest level present: level 1 normally, level 2 in a Markdown file whose top headings are `##`. A Preface or an appendix counts as a chapter like any other.
+- **Where am I:** the top bar shows the section path and `(n/total)` chapters; the bottom bar adds the time left in the chapter. Both appear only with two or more chapters.
+- **Chapter pause:** playback stops on a card at each new chapter (Playback engine › States). `chapter_pause = false` turns it off.
+- **Jumping:** `t` opens the table of contents (Keybindings); `{`/`}` step through its entries.
+
 ## TUI, keybindings, CLI and config
 
 ### Layout
 
 - **Centre:** the reading line, vertically centred, with the pivot guide marks. Block panels replace it when open.
-- **Top bar (dim):** file name (`stdin` for piped input) and the current heading path, e.g. ` rust.md · Ch. 3 › Ownership`. The path lists the last heading of each level above the current unit, and is cut from the left with `…` if it doesn't fit.
-- **Bottom bar:** state on the left (`▶` playing, `‖` paused, the block kind such as `code` in an open block, `peek`, `end`), a progress bar (`━` done, `─` to go), and `42% · 300 wpm · 3m 12s` on the right. Progress counts units, like the percentage jump, and reads 100% once the document is finished. Time left is the remaining display time at the current WPM without the ramp; blocks count as zero, since how long they stay open is up to the reader. The `g` prompt and status messages replace the progress bar while showing.
+- **Top bar (dim):** file name (`stdin` for piped input) and the current section path from the table of contents, e.g. ` rust.pdf · Ch. 3 Ownership › 3.2 Borrowing  (3/12)`. The path lists the last entry of each level above the current unit, and is cut from the left with `…` if it doesn't fit. `(n/total)` is the chapter's position, shown when there are two or more chapters.
+- **Bottom bar:** state on the left (`▶` playing, `‖` paused, the block kind such as `code` in an open block, `peek`, `end`), a progress bar (`━` done, `─` to go), and `42% · 300 wpm · 6m in chapter · 2h 10m left` on the right (without the chapter part when the document has fewer than two chapters, where it would repeat the total, or when it would leave the bar under 10 columns). Progress counts units, like the percentage jump, and reads 100% once the document is finished. Both times are the remaining display time at the current WPM without the ramp; blocks count as zero, since how long they stay open is up to the reader. The `g` prompt and status messages replace the progress bar while showing.
 - `f` toggles focus mode, which hides both bars; the reader, panel and peek then use the full height, and the `g` prompt and messages show alone on the bottom row.
 - Minimum terminal size is 40×10. Smaller sizes show a resize message with the current and needed size instead of crashing. Rendering is safe at any size, down to 0×0.
 
@@ -228,6 +240,7 @@ The word is split into grapheme clusters, and the "letters" are its alphanumeric
 | `[` / `]` | Previous / next paragraph |
 | `{` / `}` | Previous / next heading |
 | `g` + digits + `Enter` | Jump to a percentage. The prompt shows on the bottom row; up to 3 digits, over 100 means the end, `Backspace` edits, `Esc` cancels, and any other key cancels and then acts as usual |
+| `t` | Table of contents: every section in a centred box over the current screen, indented by level, with its start % on the right; the section being read is marked `▸` and selected. `j`/`k`/`↑`/`↓` move, `PgUp`/`PgDn` page, `Home`/`End` go to the ends, `Enter` jumps there (playing carries on from it; paused stays paused there), `t`/`Esc` close. It pauses playback while open, like help. A document without sections says so instead |
 | `p` | Peek at the current paragraph |
 | `e` | Expand the most recently skipped block (see `skip`) |
 | `b` | On a block, switch its type to the next policy (pause → timed → lines → skip) for this session. The block restarts under the new policy at once, without the cue, and playback resumes if paused |
@@ -268,6 +281,7 @@ wpm = 300
 ramp_words = 5
 split_long_words = false
 block_cue = true
+chapter_pause = true   # stop on a card at each new chapter
 
 [timing]
 short_word = 0.9       # length factor, 1–3 letters
@@ -341,7 +355,7 @@ src/
   blocks.rs        # block policies, timed/lines timing, block text
   parse/{mod,text,markdown,pdf}.rs
   player.rs        # state machine + clock, no terminal code
-  ui/{mod,reader,panel,peek,bars,help}.rs
+  ui/{mod,reader,panel,peek,toc,bars,help}.rs
 tests/fixtures/    # sample .txt, .md, .pdf
 ```
 
@@ -375,6 +389,7 @@ The rsvp source is MIT-licensed. PDF support uses MuPDF (`mupdf` crate), which i
 - [x] Quitting and reopening a file resumes at the same unit. After a small edit to the file, it resumes at the same passage. *(`tests/acceptance.rs` › `quitting_and_reopening_resumes_at_the_same_place`; also checked on the real binary)*
 - [x] A PDF with code in a monospace font gives a `Block::Code` with its line breaks kept. *(`tests/acceptance.rs` › `pdf_monospace_code_becomes_a_code_block_with_its_lines`)*
 - [x] Resizing the terminal during playback never panics. *(`src/ui/mod.rs` › `any_size_renders_without_panicking` for every size up to 90×14, and `resizing_a_live_terminal_never_panics`)*
+- [x] In a PDF with bookmarks, the top bar shows the current section and chapter position, playback stops on a card at each new chapter, and the table of contents jumps to any section. *(`tests/acceptance.rs` › `book_sections_chapter_cards_and_toc_jumps`; also checked on the real binary)*
 - [x] `cargo clippy -- -D warnings` and `cargo test` pass, with and without the `pdf` feature (also with `--all-targets`).
 
 ### Decisions on former open questions

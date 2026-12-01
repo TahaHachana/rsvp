@@ -330,3 +330,82 @@ fn every_block_policy_is_settable_from_config_and_b() {
         }
     }
 }
+
+/// Spec: in a book with bookmarks the reader can tell which section they
+/// are in, playback stops at each new chapter, and the table of contents
+/// jumps to any section.
+#[cfg(feature = "pdf")]
+#[test]
+fn book_sections_chapter_cards_and_toc_jumps() {
+    let doc = load(
+        &Input::File(fixture("book.pdf")),
+        None,
+        &NormalizeOptions::default(),
+    )
+    .unwrap();
+    // The TOC is the bookmarks, each at its heading.
+    let toc: Vec<(u8, &str)> = doc
+        .toc
+        .iter()
+        .map(|s| (s.level, s.title.as_str()))
+        .collect();
+    assert_eq!(
+        toc,
+        [
+            (1, "Preface"),
+            (1, "Chapter 1: Getting Going"),
+            (2, "1.1 First Steps"),
+            (1, "Chapter 2 Going Further"),
+        ]
+    );
+
+    let mut player = Player::new(doc, Timing::default(), BlockSettings::default(), 300);
+    let mut ui = UiState::default();
+    let mut now = Instant::now();
+    player.play(now);
+    assert_eq!(player.section_path(), ["Preface"]);
+
+    // Playback stops on a card at each new chapter; Space continues.
+    let mut cards = Vec::new();
+    while player.state() != State::Finished {
+        match player.next_deadline() {
+            Some(deadline) => {
+                now = deadline;
+                player.tick(now);
+            }
+            None => {
+                if let View::ChapterCard {
+                    number,
+                    total,
+                    title,
+                } = player.view()
+                {
+                    cards.push((number, total, title.to_owned()));
+                }
+                press(&mut player, &mut ui, KeyCode::Char(' '), 1, now);
+            }
+        }
+    }
+    assert_eq!(
+        cards,
+        [
+            (2, 3, "Chapter 1: Getting Going".to_owned()),
+            (3, 3, "Chapter 2 Going Further".to_owned()),
+        ],
+        "no card for the sub-section"
+    );
+
+    // t, move to "1.1 First Steps", Enter: there, under its chapter.
+    player.jump_to(0, now);
+    press(&mut player, &mut ui, KeyCode::Char('t'), 1, now);
+    press(&mut player, &mut ui, KeyCode::Char('j'), 2, now);
+    press(&mut player, &mut ui, KeyCode::Enter, 1, now);
+    assert_eq!(
+        player.section_path(),
+        ["Chapter 1: Getting Going", "1.1 First Steps"]
+    );
+    assert!(
+        matches!(player.current(), Some(Unit::Heading { text, .. }) if text == "1.1 First Steps")
+    );
+    assert_eq!(player.chapter().map(|c| (c.number, c.total)), Some((2, 3)));
+}

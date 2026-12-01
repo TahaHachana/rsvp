@@ -20,6 +20,9 @@ use crate::player::{Player, State};
 const PATH_SEPARATOR: &str = " › ";
 const FILLED: &str = "━";
 const EMPTY: &str = "─";
+/// The progress bar keeps at least this many columns before optional stats
+/// are dropped.
+const MIN_BAR: usize = 10;
 
 /// Draws the top bar: `file · heading › path`, cut from the left of the
 /// path if it does not fit.
@@ -35,14 +38,19 @@ pub fn render_top(player: &Player, area: Rect, buf: &mut Buffer, theme: &Theme) 
         .as_deref()
         .and_then(|p| p.file_name())
         .map_or_else(|| "stdin".to_owned(), |n| n.to_string_lossy().into_owned());
-    let path = player.heading_path().join(PATH_SEPARATOR);
+    let path = player.section_path().join(PATH_SEPARATOR);
     let width = usize::from(area.width);
+    // Which chapter, when there is more than one.
+    let position = match player.chapter() {
+        Some(ch) if ch.total > 1 => format!("  ({}/{})", ch.number, ch.total),
+        _ => String::new(),
+    };
     let text = if path.is_empty() {
         format!(" {file}")
     } else {
         let head = format!(" {file} · ");
-        let room = width.saturating_sub(head.width() + 1);
-        format!("{head}{}", fit_left(&path, room))
+        let room = width.saturating_sub(head.width() + position.width() + 1);
+        format!("{head}{}{position}", fit_left(&path, room))
     };
     buf.set_stringn(area.x, area.y, &text, width, Style::default().fg(theme.dim));
 }
@@ -62,13 +70,34 @@ pub fn render_bottom(
     }
     let dim = Style::default().fg(theme.dim);
     let state = format!(" {} ", state_label(player));
-    let stats = format!(
-        " {}% · {} wpm · {} ",
+    let width = usize::from(area.width);
+    let total = format!(
+        " {}% · {} wpm · {} left ",
         player.percent(),
         player.wpm(),
         format_duration(player.time_left())
     );
-    let width = usize::from(area.width);
+    // Time left in the chapter, unless that would squeeze the bar below
+    // MIN_BAR columns.
+    // Only with two or more chapters: with one, it would repeat the total.
+    let several = player.chapter().is_some_and(|ch| ch.total > 1);
+    let stats = match player.chapter_time_left().filter(|_| several) {
+        Some(chapter) => {
+            let full = format!(
+                " {}% · {} wpm · {} in chapter · {} left ",
+                player.percent(),
+                player.wpm(),
+                format_duration(chapter),
+                format_duration(player.time_left())
+            );
+            if width >= state.width() + full.width() + MIN_BAR {
+                full
+            } else {
+                total
+            }
+        }
+        None => total,
+    };
     let middle = width.saturating_sub(state.width() + stats.width());
 
     let mut x = area.x;
@@ -114,10 +143,12 @@ pub fn render_bottom(
     );
 }
 
-/// `▶` playing, `‖` paused, the block kind in an open block, `peek`, `end`.
+/// `▶` playing, `‖` paused (`chapter` on a chapter card), the block kind
+/// in an open block, `peek`, `end`.
 fn state_label(player: &Player) -> String {
     match player.state() {
         State::Playing => "▶".to_owned(),
+        State::Paused if player.on_chapter_card() => "chapter".to_owned(),
         State::Paused => "‖".to_owned(),
         State::InBlock => match player.current() {
             Some(Unit::Block(block)) => kind_name(block.kind()).to_owned(),
@@ -221,7 +252,7 @@ mod tests {
     }
 
     #[test]
-    fn top_bar_shows_file_and_heading_path() {
+    fn top_bar_shows_file_and_section_path() {
         let mut p = md_player("# Ch. 3\n\n## Ownership\n\nText", Some("/books/rust.md"));
         assert_eq!(top(&p, 80), " rust.md · Ch. 3");
         p.jump_to(4, Instant::now());
@@ -230,7 +261,7 @@ mod tests {
     }
 
     #[test]
-    fn long_heading_path_is_cut_from_the_left() {
+    fn long_section_path_is_cut_from_the_left() {
         let mut p = md_player(
             "# A very long book title\n\n## An even longer chapter title\n\nText",
             Some("b.md"),
@@ -247,18 +278,87 @@ mod tests {
         let buf = bottom(&p, None, 60);
         let text = row(&buf);
         assert!(text.starts_with(" ‖ "), "{text}");
-        assert!(text.ends_with("0% · 300 wpm · 20s"), "{text}");
+        assert!(text.ends_with("0% · 300 wpm · 20s left"), "{text}");
 
         p.jump_to(50, Instant::now());
         p.play(Instant::now());
         let buf = bottom(&p, None, 60);
         let text = row(&buf);
         assert!(text.starts_with(" ▶ "), "{text}");
-        assert!(text.contains("50% · 300 wpm · 10s"), "{text}");
+        assert!(text.contains("50% · 300 wpm · 10s left"), "{text}");
         // Half the bar is filled.
         let filled = text.matches(FILLED).count();
         let empty = text.matches(EMPTY).count();
         assert!(filled.abs_diff(empty) <= 1, "{filled} vs {empty}");
+    }
+
+    /// Chapter A (heading + 20 words), chapter B (heading + 10 words).
+    fn two_chapters() -> Player {
+        let md = format!(
+            "# A\n\n{}\n\n# B\n\n{}",
+            "word ".repeat(20),
+            "word ".repeat(10)
+        );
+        md_player(&md, Some("/books/b.md"))
+    }
+
+    #[test]
+    fn top_bar_shows_the_chapter_position() {
+        let mut p = two_chapters();
+        assert_eq!(top(&p, 80), " b.md · A  (1/2)");
+        let b = p.document().toc[1].unit;
+        p.jump_to(b + 1, Instant::now());
+        assert_eq!(top(&p, 80), " b.md · B  (2/2)");
+        // One chapter: no position.
+        assert_eq!(
+            top(&md_player("# Only\n\ntext", Some("o.md")), 80),
+            " o.md · Only"
+        );
+        // Narrow (40 is the app's minimum width): the path is cut from
+        // the left, the position kept.
+        let md = format!(
+            "# A very long first chapter title\n\n{}\n\n# B\n\nx",
+            "w ".repeat(5)
+        );
+        let p = md_player(&md, Some("b.md"));
+        let text = top(&p, 40);
+        assert!(text.ends_with("chapter title  (1/2)"), "{text}");
+        assert!(text.contains('…') && text.width() <= 40, "{text}");
+    }
+
+    #[test]
+    fn bottom_bar_adds_chapter_time_and_drops_it_when_narrow() {
+        let mut p = two_chapters();
+        p.jump_to(1, Instant::now());
+        // 20 words × 200 ms in A; 30 words and B's heading (2 × 200 ms) in all.
+        let text = row(&bottom(&p, None, 80));
+        assert!(
+            text.ends_with("· 300 wpm · 4s in chapter · 6s left"),
+            "{text}"
+        );
+        let text = row(&bottom(&p, None, 50));
+        assert!(text.ends_with("· 300 wpm · 6s left"), "narrow: {text}");
+    }
+
+    #[test]
+    fn one_chapter_shows_only_the_total() {
+        let p = md_player(&format!("# Only\n\n{}", "word ".repeat(10)), Some("o.md"));
+        let text = row(&bottom(&p, None, 80));
+        assert!(!text.contains("in chapter"), "{text}");
+        assert!(text.ends_with("left"), "{text}");
+    }
+
+    #[test]
+    fn state_label_on_a_chapter_card() {
+        let mut p = two_chapters();
+        let mut now = Instant::now();
+        p.play(now);
+        while p.state() == State::Playing {
+            now = p.next_deadline().unwrap();
+            p.tick(now);
+        }
+        assert!(p.on_chapter_card());
+        assert_eq!(state_label(&p), "chapter");
     }
 
     #[test]

@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+- Every document has a table of contents: a PDF's bookmarks when it has
+  them, otherwise its headings.
+- The top bar shows the current section and the chapter's position, e.g.
+  `Chapter 1: Getting Going  (2/3)`; the bottom bar adds the time left in
+  the chapter.
+- Playback stops on a card at the start of each new chapter; `Space`
+  continues. Turn it off with `chapter_pause = false` in the config.
+- `t` opens the table of contents to jump to any section.
+- The total time in the bottom bar now reads "… left".
+
 ## 0.1.1 (2026-12-01)
 
 - Fixed: the progress shown in the bottom bar now reaches 100% at the end
