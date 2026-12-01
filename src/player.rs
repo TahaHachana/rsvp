@@ -35,6 +35,8 @@ pub enum State {
     Paused,
     /// A `pause` or `timed` block is open in its panel.
     InBlock,
+    /// The current paragraph is shown as text; playback is paused.
+    Peek,
     Finished,
 }
 
@@ -57,9 +59,17 @@ pub enum View<'a> {
     Nothing,
     Unit(&'a Unit),
     Cue(BlockKind),
-    Line { block: &'a Block, index: usize },
+    Line {
+        block: &'a Block,
+        index: usize,
+    },
     Placeholder(&'a Block),
     Panel(&'a Block),
+    /// The current paragraph's units, and the current unit's index in them.
+    Peek {
+        units: &'a [Unit],
+        current: usize,
+    },
 }
 
 /// What a seek moves by.
@@ -91,6 +101,8 @@ pub struct Player {
     last_skipped: Option<usize>,
     /// Quote nesting depth at each unit.
     quote_depths: Vec<u8>,
+    /// The state to return to when peek closes.
+    peek_return: Option<State>,
 }
 
 impl Player {
@@ -115,6 +127,7 @@ impl Player {
             ramp_k: 0,
             last_skipped: None,
             quote_depths,
+            peek_return: None,
         }
     }
 
@@ -153,6 +166,13 @@ impl Player {
         let Some(unit) = self.current() else {
             return View::Nothing;
         };
+        if self.state == State::Peek {
+            let range = self.paragraph_range();
+            return View::Peek {
+                current: self.pos - range.start,
+                units: &self.doc.units[range],
+            };
+        }
         match (unit, self.phase) {
             (Unit::Block(block), _) if self.state == State::InBlock => View::Panel(block),
             (Unit::Block(block), Phase::Cue) => View::Cue(block.kind()),
@@ -195,7 +215,7 @@ impl Player {
             State::Playing => self.pause(),
             State::Paused => self.play(now),
             State::InBlock => self.leave_block(now),
-            State::Finished => {}
+            State::Peek | State::Finished => {}
         }
     }
 
@@ -308,6 +328,42 @@ impl Player {
         self.jump_to(len * usize::from(percent.min(100)) / 100, now);
     }
 
+    /// `p`: shows the current paragraph as text, pausing playback. Does
+    /// nothing if already peeking.
+    pub fn peek(&mut self) {
+        if self.state == State::Peek {
+            return;
+        }
+        self.peek_return = Some(self.state);
+        self.state = State::Peek;
+        self.deadline = None;
+    }
+
+    /// Closes peek and returns to the state before it. Playback resumes
+    /// with the current step replayed and the ramp restarted; an open
+    /// `timed` block stays open with its countdown stopped.
+    pub fn unpeek(&mut self, now: Instant) {
+        let Some(previous) = self.peek_return.take() else {
+            return;
+        };
+        if previous == State::Playing {
+            self.state = State::Paused;
+            self.play(now);
+        } else {
+            self.state = previous;
+        }
+    }
+
+    /// The unit range of the paragraph containing the current unit, from
+    /// the document index.
+    pub fn paragraph_range(&self) -> std::ops::Range<usize> {
+        let starts = &self.doc.paragraphs;
+        let i = starts.partition_point(|&s| s <= self.pos);
+        let start = i.checked_sub(1).map_or(0, |i| starts[i]);
+        let end = starts.get(i).copied().unwrap_or(self.doc.units.len());
+        start..end
+    }
+
     /// Sets the speed, clamped to `MIN_WPM..=MAX_WPM`. The current step
     /// keeps its deadline; the new speed applies from the next one.
     pub fn set_wpm(&mut self, wpm: u32) {
@@ -343,7 +399,7 @@ impl Player {
                 self.start_line(n + 1, start);
             }
             (State::Playing, _) => self.advance(start),
-            (State::Paused | State::Finished, _) => return false,
+            (State::Paused | State::Peek | State::Finished, _) => return false,
         }
         true
     }
@@ -1093,6 +1149,78 @@ mod tests {
         p.jump_to_percent(0, t0);
         assert_eq!(p.position(), 0);
         assert_eq!(player(vec![]).percent(), 0);
+    }
+
+    #[test]
+    fn peek_pauses_and_returns_to_playing() {
+        let t0 = Instant::now();
+        let mut p = nav_player();
+        p.play(t0);
+        let t1 = run_until(&mut p, t0, State::Finished, 2);
+        let pos = p.position();
+        p.peek();
+        assert_eq!(p.state(), State::Peek);
+        assert_eq!(p.next_deadline(), None);
+        assert!(
+            !p.tick(t1 + Duration::from_secs(60)),
+            "paused while peeking"
+        );
+        p.peek();
+        assert_eq!(p.state(), State::Peek, "peeking twice is harmless");
+
+        let t2 = t1 + Duration::from_secs(60);
+        p.unpeek(t2);
+        assert_eq!(p.state(), State::Playing);
+        assert_eq!(p.position(), pos);
+        assert!(p.next_deadline().unwrap() > t2, "current word replays");
+    }
+
+    #[test]
+    fn peek_returns_to_paused_finished_or_an_open_block() {
+        let t0 = Instant::now();
+        let mut p = nav_player();
+        p.peek();
+        p.unpeek(t0);
+        assert_eq!(p.state(), State::Paused);
+
+        let mut p = player_with(
+            vec![code(&["x"]), word("bbbb")],
+            with_code_policy(Policy::Timed),
+        );
+        p.play(t0);
+        let t1 = run_until(&mut p, t0, State::InBlock, 3);
+        p.peek();
+        p.unpeek(t1);
+        assert_eq!(p.state(), State::InBlock);
+        assert_eq!(p.next_deadline(), None, "timed countdown stays stopped");
+
+        p.unpeek(t1);
+        assert_eq!(
+            p.state(),
+            State::InBlock,
+            "unpeek without peek does nothing"
+        );
+    }
+
+    #[test]
+    fn peek_view_is_the_current_paragraph() {
+        let t0 = Instant::now();
+        let mut p = nav_player();
+        p.seek(Seek::Paragraph, true, t0); // "One"
+        p.seek(Seek::Sentence, true, t0); // "Three"
+        p.peek();
+        let View::Peek { units, current } = p.view() else {
+            panic!("expected peek view");
+        };
+        let words: Vec<&str> = units
+            .iter()
+            .filter_map(|u| match u {
+                Unit::Word(w) => Some(w.text.as_str()),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(words, ["One", "two.", "Three", "four."]);
+        assert!(matches!(&units[current], Unit::Word(w) if w.text == "Three"));
     }
 
     #[test]

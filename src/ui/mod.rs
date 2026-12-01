@@ -3,6 +3,7 @@
 pub mod bars;
 pub mod help;
 pub mod panel;
+pub mod peek;
 pub mod reader;
 
 use ratatui::layout::{Alignment, Rect};
@@ -88,6 +89,9 @@ pub fn render(frame: &mut Frame, player: &Player, ui: &mut UiState, theme: &Them
         View::Panel(block) => {
             ui.panel.open(player.position(), block, theme);
             panel::render(block, area, frame.buffer_mut(), &mut ui.panel, theme);
+        }
+        View::Peek { units, current } => {
+            peek::render(units, current, area, frame.buffer_mut(), theme);
         }
         view => {
             ui.panel.close();

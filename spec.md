@@ -205,7 +205,7 @@ The word is split into grapheme clusters, and the "letters" are its alphanumeric
 - Seek by word, sentence or paragraph, backward and forward, using the document index. Seeking back goes to the start of the current sentence or paragraph if the reader is past it, otherwise to the previous one, like a media player's back button.
 - Jump to the next or previous heading, and to a percentage (`g` then digits). Percentages count units through the document, the same measure the progress bar uses; `--from PERCENT` takes the same path at startup.
 - Seeking while playing keeps playing, with the speed ramp restarted, and seeking into a block opens it according to its policy (cue first for `pause`/`timed`). Seeking while paused, from an open block, or from the end leaves the player paused at the target; a block there shows its label until Space. Word seeks step over paragraph and quote markers.
-- **Peek:** shows the current paragraph as wrapped text with the current word highlighted. Playback is paused while peeking.
+- **Peek:** shows the current paragraph as wrapped text with the current word highlighted (accent, bold, underlined), in a centred column at most 72 wide under a `peek · p or Esc to return` title. Headings, list cues and block labels appear inline as text. A paragraph taller than the screen scrolls so the current word's line stays in the middle. Playback is paused while peeking, and only `p`, `Esc` and quitting work. Closing peek returns to the previous state: playing resumes with the current word replayed, and an open `timed` block stays open with its countdown stopped.
 
 ## TUI, keybindings, CLI and config
 
@@ -326,7 +326,7 @@ src/
   blocks.rs        # block policies, timed/lines timing, block text
   parse/{mod,text,markdown,pdf}.rs
   player.rs        # state machine + clock, no terminal code
-  ui/{mod,reader,panel,bars,help}.rs
+  ui/{mod,reader,panel,peek,bars,help}.rs
 tests/fixtures/    # sample .txt, .md, .pdf
 ```
 

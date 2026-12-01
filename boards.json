@@ -2,7 +2,7 @@
   "version": 18,
   "metadata": {
     "instance_id": "1a84e620-4c2b-4972-a2c7-6f33852a3bd8",
-    "saved_at": "2026-12-01T12:40:50.615501058Z",
+    "saved_at": "2026-12-01T12:42:39.833404216Z",
     "writer_version": "0.13.1",
     "writer_commit": "31c784413e00e53dcedce69f3b1d89e34d6db22d"
   },
@@ -498,8 +498,8 @@
       {
         "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
         "card_number": 22,
-        "column_id": "11beafe1-86a6-47bf-a5b9-ebc89e2f83d7",
-        "completed_at": null,
+        "column_id": "f19ac126-fdbe-4745-a184-62d86e322fd1",
+        "completed_at": "2026-12-01T12:42:39.833317476Z",
         "created_at": "2026-11-30T19:52:45.264199104Z",
         "description": "`p` enters Peek from any state: the current paragraph as wrapped text with the current word highlighted, playback paused. Esc or p returns to the previous state.",
         "due_date": null,
@@ -508,14 +508,14 @@
           "M3"
         ],
         "points": null,
-        "position": 21,
+        "position": 20,
         "prefix": "RSVP",
         "priority": "Medium",
         "sprint_id": null,
         "sprint_logs": [],
-        "status": "Todo",
+        "status": "Done",
         "title": "Peek view",
-        "updated_at": "2026-11-30T19:52:45.264199104Z"
+        "updated_at": "2026-12-01T12:42:39.833317439Z"
       },
       {
         "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",

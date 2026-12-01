@@ -33,6 +33,18 @@ pub fn handle_key(player: &mut Player, ui: &mut UiState, key: KeyEvent, now: Ins
     if ui.percent_input.is_some() && percent_prompt(player, ui, key, now) {
         return Action::Continue;
     }
+    // Peek takes only its own keys, and quitting.
+    if player.state() == State::Peek {
+        match key.code {
+            KeyCode::Char('p') | KeyCode::Esc => player.unpeek(now),
+            KeyCode::Char('q') => return Action::Quit,
+            KeyCode::Char('c') if key.modifiers.contains(KeyModifiers::CONTROL) => {
+                return Action::Quit
+            }
+            _ => {}
+        }
+        return Action::Continue;
+    }
     // In an open block, arrows and hjkl scroll. Scrolling means the reader
     // is studying the block, so a `timed` countdown stops.
     if player.state() == State::InBlock {
@@ -66,6 +78,7 @@ pub fn handle_key(player: &mut Player, ui: &mut UiState, key: KeyEvent, now: Ins
         KeyCode::Char('c') if key.modifiers.contains(KeyModifiers::CONTROL) => return Action::Quit,
         KeyCode::Char(' ') => player.toggle(now),
         KeyCode::Char('g') => ui.percent_input = Some(String::new()),
+        KeyCode::Char('p') => player.peek(),
         KeyCode::Left | KeyCode::Right => {
             let by = if key.modifiers.contains(KeyModifiers::SHIFT) {
                 Seek::Sentence
@@ -454,6 +467,37 @@ mod tests {
         keys(&mut p, &mut ui, &[KeyCode::Char('g')]);
         assert_eq!(
             handle_key(&mut p, &mut ui, press(KeyCode::Char('q')), Instant::now()),
+            Action::Quit
+        );
+    }
+
+    #[test]
+    fn p_peeks_and_p_or_esc_returns() {
+        let (mut p, mut ui) = (long_player(), UiState::default());
+        let now = Instant::now();
+        p.play(now);
+        keys(&mut p, &mut ui, &[KeyCode::Char('p')]);
+        assert_eq!(p.state(), State::Peek);
+        // Other keys do nothing while peeking.
+        keys(
+            &mut p,
+            &mut ui,
+            &[KeyCode::Right, KeyCode::Char(' '), KeyCode::Char('+')],
+        );
+        assert_eq!((p.state(), p.position(), p.wpm()), (State::Peek, 0, 300));
+        keys(&mut p, &mut ui, &[KeyCode::Char('p')]);
+        assert_eq!(p.state(), State::Playing);
+
+        keys(
+            &mut p,
+            &mut ui,
+            &[KeyCode::Char(' '), KeyCode::Char('p'), KeyCode::Esc],
+        );
+        assert_eq!(p.state(), State::Paused);
+
+        keys(&mut p, &mut ui, &[KeyCode::Char('p')]);
+        assert_eq!(
+            handle_key(&mut p, &mut ui, press(KeyCode::Char('q')), now),
             Action::Quit
         );
     }

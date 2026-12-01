@@ -109,9 +109,10 @@ impl Widget for Reader<'_> {
                 guides = false;
                 draw_centered(&format!("⟨{}⟩", block_label(block)), area, y, dim, buf);
             }
-            View::Unit(Unit::Break(_)) | View::Nothing => guides = false,
+            // `ui::render` draws peek itself.
+            View::Unit(Unit::Break(_)) | View::Nothing | View::Peek { .. } => guides = false,
         }
-        if !matches!(self.view, View::Nothing) {
+        if !matches!(self.view, View::Nothing | View::Peek { .. }) {
             draw_quote_marks(self.quote, area, pivot_x, y, dim, buf);
         }
         if guides {
