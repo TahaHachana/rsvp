@@ -2,7 +2,7 @@
   "version": 18,
   "metadata": {
     "instance_id": "4f3f4f9f-aeec-4b8b-9cf7-c88ac3c753c4",
-    "saved_at": "2026-12-01T04:32:22.405881484Z",
+    "saved_at": "2026-12-01T04:34:57.751111537Z",
     "writer_version": "0.13.1",
     "writer_commit": "31c784413e00e53dcedce69f3b1d89e34d6db22d"
   },
@@ -188,8 +188,8 @@
       {
         "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
         "card_number": 8,
-        "column_id": "11beafe1-86a6-47bf-a5b9-ebc89e2f83d7",
-        "completed_at": null,
+        "column_id": "f19ac126-fdbe-4745-a184-62d86e322fd1",
+        "completed_at": "2026-12-01T04:34:57.751021010Z",
         "created_at": "2026-11-30T19:52:13.383068130Z",
         "description": "ui/reader.rs. Pivot letter in the accent colour at a fixed column (~40% across), guide marks above and below, inline styles. Resize message below 40×10, and resizing never panics. TestBackend tests check the pivot column is the same for every word.",
         "due_date": null,
@@ -198,14 +198,14 @@
           "M1"
         ],
         "points": null,
-        "position": 7,
+        "position": 6,
         "prefix": "RSVP",
         "priority": "High",
         "sprint_id": null,
         "sprint_logs": [],
-        "status": "Todo",
+        "status": "Done",
         "title": "Reader view",
-        "updated_at": "2026-11-30T19:52:13.383068130Z"
+        "updated_at": "2026-12-01T04:34:57.751020970Z"
       },
       {
         "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",

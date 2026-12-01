@@ -135,9 +135,9 @@ Code is not read in a straight line, so it is never played word by word. Every b
 
 - Inline code: shown as a word in the code colour.
 - Links: only the anchor text is shown, underlined.
-- List items: a `•` cue and a short pause before each item.
+- List items: a `•` cue at the pivot column and a short pause before each item.
 - Quotes: words between `QuoteStart` and `QuoteEnd` show a `▌` marker to the left of the reading line, one per nesting level.
-- Headings: shown as their own unit, bold and in the accent colour, held for 2× the normal interval.
+- Headings: shown as their own unit, centred, bold and in the accent colour, held for 2× the normal interval. A heading wider than the line ends in `…`.
 
 ## Playback engine
 
@@ -181,7 +181,7 @@ All factors live in config (`[timing]`), including the length factors. WPM is at
 
 ### ORP
 
-The word is split into grapheme clusters, and the "letters" are its alphanumeric graphemes; leading and trailing punctuation is ignored. Pivot position among the letters, by letter count: 1 → 0, 2–5 → 1, 6–9 → 2, 10–13 → 3, 14+ → 4. `Word::orp` stores that letter's grapheme index in the full `text`. For example, `"Hello,` has 5 letters, so the pivot is the 2nd letter, `e`, and `orp = 2`. The pivot letter is drawn in the accent colour at a fixed column, about 40% across the reading line, with the rest of the word laid out around it. Faint guide marks above and below the pivot column are on by default.
+The word is split into grapheme clusters, and the "letters" are its alphanumeric graphemes; leading and trailing punctuation is ignored. Pivot position among the letters, by letter count: 1 → 0, 2–5 → 1, 6–9 → 2, 10–13 → 3, 14+ → 4. `Word::orp` stores that letter's grapheme index in the full `text`. For example, `"Hello,` has 5 letters, so the pivot is the 2nd letter, `e`, and `orp = 2`. The pivot letter is drawn in the accent colour at a fixed column, 40% across the reading line (rounded down), with the rest of the word laid out around it by display width, so wide characters such as CJK keep the pivot in place. A word too wide for the line is cut from its start on the left and its end on the right; the pivot is never moved. Faint guide marks (`╷` above, `╵` below) mark the pivot column and are on by default.
 
 ### Navigation
 
@@ -198,7 +198,7 @@ The word is split into grapheme clusters, and the "letters" are its alphanumeric
 - **Top bar (dimmable):** file name and the current heading path, e.g. `Ch. 3 › Ownership`.
 - **Bottom bar:** progress bar, `42%`, WPM, time left at current speed, and state (`▶` / `‖` / `code`).
 - `f` toggles focus mode, which hides both bars.
-- Minimum terminal size is 40×10. Smaller sizes show a resize message instead of crashing.
+- Minimum terminal size is 40×10. Smaller sizes show a resize message with the current and needed size instead of crashing. Rendering is safe at any size, down to 0×0.
 
 ### Keybindings
 
