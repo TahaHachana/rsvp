@@ -6,11 +6,18 @@ Code, tables, math and images get their own presentation instead of being
 read word by word. See [spec.md](spec.md) for the full design.
 
 ```
-cargo install --path .
+cargo install rsvp
 rsvp notes.md
 ```
 
 Press `?` while reading to see the keys.
+
+The default build compiles MuPDF for PDF support, which needs a C
+compiler and libclang (on Debian/Ubuntu: `apt install build-essential
+libclang-dev`). Without them, install without PDF support:
+`cargo install rsvp --no-default-features`.
+
+See [CHANGELOG.md](CHANGELOG.md) for what changed in each release.
 
 ## License
 
