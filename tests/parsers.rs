@@ -91,3 +91,51 @@ fn pdf_without_text_says_ocr_is_unsupported() {
     assert!(matches!(err, rsvp::model::ParseError::NoExtractableText));
     assert!(err.to_string().contains("OCR"), "{err}");
 }
+
+/// `(level, title, the text of the unit it starts at)` for each TOC entry.
+#[cfg(feature = "pdf")]
+fn toc_of(name: &str) -> Vec<(u8, String, String)> {
+    use rsvp::model::Unit;
+    let doc = load(
+        &Input::File(fixture(name)),
+        None,
+        &NormalizeOptions::default(),
+    )
+    .unwrap();
+    doc.toc
+        .iter()
+        .map(|s| {
+            let at = match &doc.units[s.unit] {
+                Unit::Word(w) => w.text.clone(),
+                Unit::Heading { text, .. } => format!("# {text}"),
+                other => format!("{other:?}"),
+            };
+            (s.level, s.title.clone(), at)
+        })
+        .collect()
+}
+
+#[cfg(feature = "pdf")]
+#[test]
+fn book_pdf_toc_comes_from_its_bookmarks() {
+    let toc = toc_of("book.pdf");
+    let expect = |level, title: &str, at: &str| (level, title.to_owned(), at.to_owned());
+    assert_eq!(
+        toc,
+        [
+            expect(1, "Preface", "# Preface"),
+            // The bookmark's own wording, not the printed heading's.
+            expect(1, "Chapter 1: Getting Going", "# Chapter 1 Getting Going"),
+            expect(2, "1.1 First Steps", "# 1.1 First Steps"),
+            expect(1, "Chapter 2 Going Further", "# Chapter 2 Going Further"),
+        ]
+    );
+}
+
+#[cfg(feature = "pdf")]
+#[test]
+fn pdf_without_bookmarks_uses_its_headings() {
+    let toc = toc_of("sample.pdf");
+    let titles: Vec<(u8, &str)> = toc.iter().map(|(l, t, _)| (*l, t.as_str())).collect();
+    assert_eq!(titles, [(1, "Getting Started"), (2, "Timing")]);
+}

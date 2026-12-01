@@ -17,6 +17,11 @@
 //! `Block::Code`, with indentation rebuilt from x offsets, and lines set
 //! clearly larger than the body text become headings, levelled by size.
 //!
+//! The table of contents comes from the PDF's bookmarks (its outline) when
+//! it has them: each bookmark points at a page and usually a height, and
+//! maps to the first paragraph there. Without bookmarks the document's
+//! headings are used.
+//!
 //! Paragraphs break on a vertical gap over 1.5 × the typical line spacing,
 //! on a change of font size or between monospace and proportional text,
 //! and at a page break only if the last line ended a sentence. A word
@@ -25,9 +30,9 @@
 
 use std::collections::{HashMap, HashSet};
 
-use mupdf::{Document, TextPageFlags};
+use mupdf::{DestinationKind, Document, Outline, TextPageFlags};
 
-use crate::model::{Block, BreakKind, InlineStyle, ParseError, Unit};
+use crate::model::{Block, BreakKind, InlineStyle, ParseError, Section, Unit};
 use crate::normalize::{self, NormalizeOptions};
 
 /// Font sizes closer than this count as the same size.
@@ -53,6 +58,10 @@ const SAME_HEIGHT: f32 = 2.0;
 const HEADING_RATIO: f32 = 1.15;
 const HEADING_MIN_STEP: f32 = 1.0;
 
+/// A paragraph this far (in points) above a bookmark's top still counts as
+/// at it, for rounding.
+const TOP_SLACK: f32 = 2.0;
+
 /// Font names that mean monospace even without the fixed-pitch flag.
 const MONO_NAMES: [&str; 5] = ["mono", "courier", "consolas", "menlo", "code"];
 
@@ -75,19 +84,51 @@ pub struct Line {
     pub page_height: f32,
 }
 
-/// Parses PDF bytes into units.
-pub fn parse(bytes: &[u8], opts: &NormalizeOptions) -> Result<Vec<Unit>, ParseError> {
-    let lines = extract(bytes)?;
+/// A PDF bookmark: an outline entry and where it points. `top` is in the
+/// same top-down space as [`Line::y`].
+#[derive(Debug, Clone, PartialEq)]
+pub struct Bookmark {
+    pub title: String,
+    pub level: u8,
+    pub page: usize,
+    pub top: Option<f32>,
+}
+
+/// Where a paragraph starts: its first unit, and the page and baseline of
+/// its first line.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Anchor {
+    pub unit: usize,
+    pub page: usize,
+    pub y: f32,
+}
+
+/// A parsed PDF: its units, and a table of contents from its bookmarks
+/// (empty if it has none).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Parsed {
+    pub units: Vec<Unit>,
+    pub toc: Vec<Section>,
+}
+
+/// Parses PDF bytes.
+pub fn parse(bytes: &[u8], opts: &NormalizeOptions) -> Result<Parsed, ParseError> {
+    let (lines, bookmarks) = extract(bytes)?;
     if lines.iter().all(|l| l.text.trim().is_empty()) {
         return Err(ParseError::NoExtractableText);
     }
-    Ok(units(&lines, opts))
+    let (units, anchors) = layout(&lines, opts);
+    let toc = map_bookmarks(&bookmarks, &anchors);
+    Ok(Parsed { units, toc })
 }
 
-/// Reads every page's lines with MuPDF, in MuPDF's reading order.
-pub fn extract(bytes: &[u8]) -> Result<Vec<Line>, ParseError> {
+/// Reads every page's lines with MuPDF, in MuPDF's reading order, and the
+/// bookmarks. A broken outline only means no bookmarks.
+pub fn extract(bytes: &[u8]) -> Result<(Vec<Line>, Vec<Bookmark>), ParseError> {
     let pdf_error = |e: mupdf::Error| ParseError::Pdf(e.to_string());
     let doc = Document::from_bytes(bytes, "application/pdf").map_err(pdf_error)?;
+    let mut bookmarks = Vec::new();
+    flatten_outline(&doc.outlines().unwrap_or_default(), 1, &mut bookmarks);
     let mut lines = Vec::new();
     for (page_index, page) in doc.pages().map_err(pdf_error)?.enumerate() {
         let page = page.map_err(pdf_error)?;
@@ -131,11 +172,64 @@ pub fn extract(bytes: &[u8]) -> Result<Vec<Line>, ParseError> {
             }
         }
     }
-    Ok(lines)
+    Ok((lines, bookmarks))
+}
+
+/// Flattens an outline depth-first into bookmarks, level 1 at the top
+/// (capped at 6). Entries without a title or an in-document destination are
+/// skipped, but their children are kept.
+fn flatten_outline(items: &[Outline], level: u8, out: &mut Vec<Bookmark>) {
+    for item in items {
+        let title = item.title.split_whitespace().collect::<Vec<_>>().join(" ");
+        if let (false, Some(dest)) = (title.is_empty(), &item.dest) {
+            let top = match dest.kind {
+                DestinationKind::XYZ { top, .. }
+                | DestinationKind::FitH { top }
+                | DestinationKind::FitBH { top } => top,
+                DestinationKind::FitR { top, .. } => Some(top),
+                _ => None,
+            };
+            out.push(Bookmark {
+                title,
+                level: level.min(6),
+                page: dest.loc.page_number as usize,
+                top,
+            });
+        }
+        flatten_outline(&item.down, level.saturating_add(1), out);
+    }
+}
+
+/// Maps bookmarks to table-of-contents entries: each goes to the first
+/// paragraph on its page at or below its top (any on the page if it has no
+/// top), or failing that the first one on a later page. Bookmarks past the
+/// end of the text are dropped.
+pub fn map_bookmarks(bookmarks: &[Bookmark], anchors: &[Anchor]) -> Vec<Section> {
+    let mut toc: Vec<Section> = bookmarks
+        .iter()
+        .filter_map(|b| {
+            let anchor = anchors.iter().find(|a| {
+                a.page > b.page
+                    || (a.page == b.page && b.top.is_none_or(|top| a.y >= top - TOP_SLACK))
+            })?;
+            Some(Section {
+                unit: anchor.unit,
+                level: b.level,
+                title: b.title.clone(),
+            })
+        })
+        .collect();
+    toc.sort_by_key(|s| s.unit);
+    toc
 }
 
 /// Turns lines into units: paragraphs of words separated by breaks.
 pub fn units(lines: &[Line], opts: &NormalizeOptions) -> Vec<Unit> {
+    layout(lines, opts).0
+}
+
+/// Lines to units, plus where each paragraph starts.
+fn layout(lines: &[Line], opts: &NormalizeOptions) -> (Vec<Unit>, Vec<Anchor>) {
     let lines = remove_noise(lines);
     let detect = opts.detect_structure;
     let prose: Vec<Line> = lines.iter().filter(|l| !l.monospaced).cloned().collect();
@@ -143,6 +237,7 @@ pub fn units(lines: &[Line], opts: &NormalizeOptions) -> Vec<Unit> {
     let body = body_size(&lines);
     let levels = heading_sizes(&lines, body);
     let mut out = Vec::new();
+    let mut anchors = Vec::new();
     for group in paragraphs(&lines, spacing, detect) {
         let new: Vec<Unit> = if detect && group.iter().all(|l| l.monospaced) {
             vec![Unit::Block(code_block(&group))]
@@ -167,9 +262,14 @@ pub fn units(lines: &[Line], opts: &NormalizeOptions) -> Vec<Unit> {
         if !out.is_empty() {
             out.push(Unit::Break(BreakKind::Paragraph));
         }
+        anchors.push(Anchor {
+            unit: out.len(),
+            page: group[0].page,
+            y: group[0].y,
+        });
         out.extend(new);
     }
-    out
+    (out, anchors)
 }
 
 /// Whether a font is monospace: its fixed-pitch flag, or a name like
@@ -782,6 +882,76 @@ mod tests {
             assert!(is_monospace_font(name, flag), "{name}");
         }
         assert!(!is_monospace_font("Times-Roman", false));
+    }
+
+    fn bookmark(title: &str, level: u8, page: usize, top: Option<f32>) -> Bookmark {
+        Bookmark {
+            title: title.into(),
+            level,
+            page,
+            top,
+        }
+    }
+
+    fn anchor(unit: usize, page: usize, y: f32) -> Anchor {
+        Anchor { unit, page, y }
+    }
+
+    fn mapped(bookmarks: &[Bookmark], anchors: &[Anchor]) -> Vec<(usize, u8, String)> {
+        map_bookmarks(bookmarks, anchors)
+            .into_iter()
+            .map(|s| (s.unit, s.level, s.title))
+            .collect()
+    }
+
+    #[test]
+    fn bookmarks_map_to_the_first_paragraph_at_their_top() {
+        let anchors = [
+            anchor(0, 0, 92.0),
+            anchor(2, 0, 122.0),
+            anchor(10, 1, 92.0),
+            anchor(12, 1, 292.0),
+            anchor(20, 2, 92.0),
+        ];
+        let bookmarks = [
+            bookmark("Preface", 1, 0, Some(72.0)),
+            bookmark("Mid page", 2, 1, Some(276.0)),
+            bookmark("No top", 1, 2, None),
+            // Just below a line by rounding: still that line.
+            bookmark("Rounding", 3, 0, Some(123.0)),
+        ];
+        assert_eq!(
+            mapped(&bookmarks, &anchors),
+            [
+                (0, 1, "Preface".to_owned()),
+                (2, 3, "Rounding".to_owned()),
+                (12, 2, "Mid page".to_owned()),
+                (20, 1, "No top".to_owned())
+            ]
+        );
+    }
+
+    #[test]
+    fn bookmarks_on_empty_pages_or_past_the_end() {
+        let anchors = [anchor(0, 0, 100.0), anchor(5, 2, 100.0)];
+        // Page 1 has no text: the next page's first paragraph.
+        assert_eq!(mapped(&[bookmark("Blank", 1, 1, None)], &anchors)[0].0, 5);
+        // Below the last paragraph of the last page: dropped.
+        assert!(mapped(&[bookmark("End", 1, 2, Some(500.0))], &anchors).is_empty());
+        assert!(mapped(&[bookmark("Gone", 1, 9, None)], &anchors).is_empty());
+    }
+
+    #[test]
+    fn layout_records_where_paragraphs_start() {
+        // Lines 14 apart, then a paragraph gap.
+        let lines = [
+            line(100.0, "One"),
+            line(114.0, "two."),
+            line(160.0, "Three"),
+        ];
+        let (units, anchors) = layout(&lines, &NormalizeOptions::default());
+        assert_eq!(anchors, [anchor(0, 0, 100.0), anchor(3, 0, 160.0)]);
+        assert!(matches!(&units[3], Unit::Word(w) if w.text == "Three"));
     }
 
     #[test]

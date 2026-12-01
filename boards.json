@@ -2,7 +2,7 @@
   "version": 18,
   "metadata": {
     "instance_id": "1a84e620-4c2b-4972-a2c7-6f33852a3bd8",
-    "saved_at": "2026-12-01T15:46:03.278349295Z",
+    "saved_at": "2026-12-01T15:48:14.049685498Z",
     "writer_version": "0.13.1",
     "writer_commit": "31c784413e00e53dcedce69f3b1d89e34d6db22d"
   },
@@ -96,28 +96,6 @@
         "status": "Done",
         "title": "Core types in model.rs",
         "updated_at": "2026-11-30T19:58:09.084255526Z"
-      },
-      {
-        "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
-        "card_number": 38,
-        "column_id": "11beafe1-86a6-47bf-a5b9-ebc89e2f83d7",
-        "completed_at": null,
-        "created_at": "2026-12-01T15:45:11.358546180Z",
-        "description": "Generator writes book.pdf with an outline (Preface, Chapter 1 › 1.1, Chapter 2; /XYZ destinations, one mid-page). extract reads doc.outlines(); entries map to the first paragraph at or below their page/top. Check the destination y space first. Falls back to detected headings without an outline.",
-        "due_date": null,
-        "id": "76ffc3d5-baec-430c-b0e6-9ef70ab43c0d",
-        "labels": [
-          "M6"
-        ],
-        "points": null,
-        "position": 1,
-        "prefix": "RSVP",
-        "priority": "Medium",
-        "sprint_id": null,
-        "sprint_logs": [],
-        "status": "Todo",
-        "title": "PDF bookmarks as the TOC, book.pdf fixture",
-        "updated_at": "2026-12-01T15:45:11.358546180Z"
       },
       {
         "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
@@ -959,6 +937,28 @@
         "status": "Done",
         "title": "TOC model and navigation from it",
         "updated_at": "2026-12-01T15:46:03.278103061Z"
+      },
+      {
+        "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
+        "card_number": 38,
+        "column_id": "f19ac126-fdbe-4745-a184-62d86e322fd1",
+        "completed_at": "2026-12-01T15:48:14.049581204Z",
+        "created_at": "2026-12-01T15:45:11.358546180Z",
+        "description": "Generator writes book.pdf with an outline (Preface, Chapter 1 › 1.1, Chapter 2; /XYZ destinations, one mid-page). extract reads doc.outlines(); entries map to the first paragraph at or below their page/top. Check the destination y space first. Falls back to detected headings without an outline.",
+        "due_date": null,
+        "id": "76ffc3d5-baec-430c-b0e6-9ef70ab43c0d",
+        "labels": [
+          "M6"
+        ],
+        "points": null,
+        "position": 36,
+        "prefix": "RSVP",
+        "priority": "Medium",
+        "sprint_id": null,
+        "sprint_logs": [],
+        "status": "Done",
+        "title": "PDF bookmarks as the TOC, book.pdf fixture",
+        "updated_at": "2026-12-01T15:48:14.049581158Z"
       }
     ],
     "columns": [
