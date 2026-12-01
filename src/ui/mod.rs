@@ -60,7 +60,12 @@ pub struct UiState {
 impl UiState {
     /// Shows `message` on the bottom row for [`FLASH`].
     pub fn flash(&mut self, message: impl Into<String>, now: Instant) {
-        self.flash = Some((message.into(), now + FLASH));
+        self.flash_for(message, now, FLASH);
+    }
+
+    /// Shows `message` on the bottom row for `duration`.
+    pub fn flash_for(&mut self, message: impl Into<String>, now: Instant, duration: Duration) {
+        self.flash = Some((message.into(), now + duration));
     }
 
     /// The status message, if it has not expired at `now`.

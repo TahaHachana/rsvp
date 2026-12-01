@@ -169,3 +169,58 @@ fn fenced_code_block_pauses_and_is_highlighted_scrollable_and_indented() {
     assert_eq!(player.state(), State::Playing);
     assert!(matches!(player.current(), Some(Unit::Word(w)) if w.text == "Text"));
 }
+
+/// Spec: quitting and reopening a file resumes at the same unit. After a
+/// small edit to the file, it resumes at the same passage.
+#[test]
+fn quitting_and_reopening_resumes_at_the_same_place() {
+    use rsvp::state::{self, Found, Positions};
+
+    let dir = std::env::temp_dir().join(format!("rsvp-accept-resume-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let book = dir.join("book.txt");
+    let state_file = dir.join("state/positions.json");
+    std::fs::copy(fixture("accept_300.txt"), &book).unwrap();
+    let opts = NormalizeOptions::default();
+    let open = || load(&Input::File(book.clone()), None, &opts).unwrap();
+
+    // Read to some point and quit: the position is saved.
+    let doc = open();
+    let key = state::parse_key(doc.source.format, &opts);
+    let mut player = Player::new(doc, Timing::default(), BlockSettings::default(), 350);
+    let now = Instant::now();
+    player.jump_to_percent(60, now);
+    let quit_at = player.position();
+    let quit_word = match player.current() {
+        Some(Unit::Word(w)) => w.text.clone(),
+        other => panic!("expected a word, got {other:?}"),
+    };
+    let mut positions = Positions::default();
+    positions.record(player.document(), &key, quit_at, player.wpm(), 1_000);
+    positions.save(&state_file).unwrap();
+
+    // Reopen: the same unit and WPM.
+    let doc = open();
+    let resume = Positions::load(&state_file)
+        .unwrap()
+        .find(&doc, &key)
+        .unwrap();
+    assert_eq!(
+        (resume.index, resume.wpm, resume.found),
+        (quit_at, 350, Found::Exact)
+    );
+
+    // A small edit before the saved place: the same passage, shifted.
+    let text = std::fs::read_to_string(&book).unwrap();
+    std::fs::write(&book, format!("An added first sentence. {text}")).unwrap();
+    let doc = open();
+    let resume = Positions::load(&state_file)
+        .unwrap()
+        .find(&doc, &key)
+        .unwrap();
+    assert_eq!(resume.found, Found::Anchored);
+    assert_eq!(resume.index, quit_at + 4, "four words were added before it");
+    assert!(matches!(&doc.units[resume.index], Unit::Word(w) if w.text == quit_word));
+
+    std::fs::remove_dir_all(&dir).unwrap();
+}

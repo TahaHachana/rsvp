@@ -10,7 +10,8 @@ use rsvp::blocks::{BlockSettings, Policy};
 use rsvp::config::Config;
 use rsvp::model::{BlockKind, Format};
 use rsvp::parse::{self, Input};
-use rsvp::player::Player;
+use rsvp::player::{Player, State};
+use rsvp::state::{self, Found, Positions};
 
 /// Speed-read a document one word at a time.
 #[derive(Debug, Parser)]
@@ -22,6 +23,11 @@ struct Cli {
     /// Words per minute [default: 300, or `wpm` in the config].
     #[arg(long, value_parser = clap::value_parser!(u32).range(50..=2000))]
     wpm: Option<u32>,
+
+    /// Start from the beginning instead of where you left off. Your place
+    /// is still saved when you quit.
+    #[arg(long)]
+    no_resume: bool,
 
     /// Config file [default: $XDG_CONFIG_HOME/rsvp/config.toml].
     #[arg(long, value_name = "PATH")]
@@ -126,27 +132,79 @@ fn main() -> anyhow::Result<()> {
     let cli = Cli::parse();
     let config = Config::load(cli.config.as_deref())?;
     let blocks = cli.block_settings(&config);
-    let wpm = cli.wpm.unwrap_or(config.wpm);
+    let opts = config.normalize_options();
     let input = resolve_input(cli.file, std::io::stdin().is_terminal())?;
-    let doc = parse::load(
-        &input,
-        cli.format.map(Format::from),
-        &config.normalize_options(),
-    )
-    .with_context(|| match &input {
-        Input::File(path) => format!("could not open {}", path.display()),
-        Input::Stdin => "could not read stdin".to_owned(),
-    })?;
+    let doc =
+        parse::load(&input, cli.format.map(Format::from), &opts).with_context(|| match &input {
+            Input::File(path) => format!("could not open {}", path.display()),
+            Input::Stdin => "could not read stdin".to_owned(),
+        })?;
+
+    // Saved positions. A broken state file never stops reading.
+    let state_path = state::default_path();
+    let mut positions = match state_path.as_deref().map(Positions::load) {
+        Some(Ok(positions)) => positions,
+        Some(Err(e)) => {
+            eprintln!(
+                "rsvp: ignoring saved positions: {:#}",
+                anyhow::Error::from(e)
+            );
+            Positions::default()
+        }
+        None => Positions::default(),
+    };
+    let key = state::parse_key(doc.source.format, &opts);
+    let resume = if cli.no_resume || cli.from.is_some() {
+        None
+    } else {
+        positions.find(&doc, &key)
+    };
+
+    // WPM: the flag, else where you left off, else the config.
+    let wpm = cli.wpm.or(resume.map(|r| r.wpm)).unwrap_or(config.wpm);
     let mut player = Player::new(doc, config.timing(), blocks, wpm);
+    let now = std::time::Instant::now();
+    let mut message = None;
     if let Some(percent) = cli.from {
-        player.jump_to_percent(percent, std::time::Instant::now());
+        player.jump_to_percent(percent, now);
+    } else if let Some(r) = resume {
+        player.jump_to(r.index, now);
+        message = Some(resume_message(r.found, player.percent()));
     }
 
     // `init` also installs a panic hook that restores the terminal first.
     let mut terminal = ratatui::try_init().context("could not set up the terminal")?;
-    let result = rsvp::app::run(&mut terminal, &mut player, &config.theme());
+    let result = rsvp::app::run(&mut terminal, &mut player, &config.theme(), message);
     ratatui::restore();
+
+    // Save the place; a document read to the end starts over next time.
+    if let Some(path) = &state_path {
+        let doc = player.document();
+        if player.state() == State::Finished {
+            positions.forget(doc);
+        } else {
+            positions.record(
+                doc,
+                &key,
+                player.position(),
+                player.wpm(),
+                state::now_secs(),
+            );
+        }
+        positions.prune(state::now_secs());
+        if let Err(e) = positions.save(path) {
+            eprintln!("rsvp: {:#}", anyhow::Error::from(e));
+        }
+    }
     result.context("terminal error")
+}
+
+fn resume_message(found: Found, percent: u8) -> String {
+    match found {
+        Found::Exact => format!("resumed at {percent}%"),
+        Found::Anchored => format!("resumed at {percent}% (file changed; found your place)"),
+        Found::Percent => format!("resumed near {percent}% (file changed)"),
+    }
 }
 
 #[cfg(test)]
@@ -198,6 +256,21 @@ mod tests {
         assert_eq!(blocks.code, Policy::Skip, "flag wins");
         assert_eq!(blocks.table, Policy::Lines, "config kept");
         assert!(!blocks.cue, "config's block_cue kept");
+    }
+
+    #[test]
+    fn no_resume_flag_and_messages() {
+        assert!(
+            Cli::try_parse_from(["rsvp", "a.txt", "--no-resume"])
+                .unwrap()
+                .no_resume
+        );
+        assert!(!Cli::try_parse_from(["rsvp", "a.txt"]).unwrap().no_resume);
+        assert_eq!(resume_message(Found::Exact, 42), "resumed at 42%");
+        assert_eq!(
+            resume_message(Found::Percent, 7),
+            "resumed near 7% (file changed)"
+        );
     }
 
     #[test]

@@ -2,7 +2,7 @@
   "version": 18,
   "metadata": {
     "instance_id": "1a84e620-4c2b-4972-a2c7-6f33852a3bd8",
-    "saved_at": "2026-12-01T12:49:28.914125031Z",
+    "saved_at": "2026-12-01T12:51:51.426972723Z",
     "writer_version": "0.13.1",
     "writer_commit": "31c784413e00e53dcedce69f3b1d89e34d6db22d"
   },
@@ -587,8 +587,8 @@
       {
         "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
         "card_number": 26,
-        "column_id": "11beafe1-86a6-47bf-a5b9-ebc89e2f83d7",
-        "completed_at": null,
+        "column_id": "f19ac126-fdbe-4745-a184-62d86e322fd1",
+        "completed_at": "2026-12-01T12:51:51.426870199Z",
         "created_at": "2026-11-30T19:52:45.296000402Z",
         "description": "state.rs. positions.json in $XDG_STATE_HOME/rsvp with content_hash, path, unit_index, wpm, last_read, parse_key, anchor. Lookup: exact → re-anchor → percentage fallback (shown in the bottom bar). Prune entries older than 180 days. Saved on q. --no-resume.",
         "due_date": null,
@@ -597,14 +597,14 @@
           "M4"
         ],
         "points": null,
-        "position": 25,
+        "position": 24,
         "prefix": "RSVP",
         "priority": "Medium",
         "sprint_id": null,
         "sprint_logs": [],
-        "status": "Todo",
+        "status": "Done",
         "title": "Resume state",
-        "updated_at": "2026-11-30T19:52:45.296000402Z"
+        "updated_at": "2026-12-01T12:51:51.426870151Z"
       },
       {
         "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",

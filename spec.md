@@ -313,6 +313,12 @@ Lookup:
 
 Prune entries older than 180 days.
 
+- The parse key is `v<parser version>;<format>;split=<bool>`. Bump the parser version whenever a parser change could move unit indices. Re-anchoring takes the anchor match nearest the old relative position, so repeated text doesn't jump elsewhere.
+- Only files are saved; stdin has nothing stable to key by. Reading a document to the end removes its entry, so it starts from the top next time.
+- On open, `--from` beats the saved position, and `--wpm` beats the saved WPM, which beats the config's `wpm`. `--no-resume` starts from the beginning but still saves the place on quit.
+- The bottom bar says how reading resumed for 3 s: `resumed at 42%`, `resumed at 42% (file changed; found your place)`, or `resumed near 42% (file changed)`.
+- The file is written to a temporary file and renamed, so a crash never leaves it half-written. A missing file is an empty list. An unreadable or corrupt file is reported on stderr and ignored, never blocking reading; a failed save is reported after the terminal is restored.
+
 ## Stack, layout and milestones
 
 ### Stack

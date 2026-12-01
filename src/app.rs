@@ -151,14 +151,23 @@ fn percent_prompt(player: &mut Player, ui: &mut UiState, key: KeyEvent, now: Ins
     true
 }
 
-/// Runs until the user quits. Playback starts right away.
+/// How long the startup message (such as where reading resumed) shows.
+pub const STARTUP_MESSAGE: Duration = Duration::from_secs(3);
+
+/// Runs until the user quits. Playback starts right away; `message`, if
+/// any, shows in the bottom bar for [`STARTUP_MESSAGE`].
 pub fn run(
     terminal: &mut DefaultTerminal,
     player: &mut Player,
     theme: &Theme,
+    message: Option<String>,
 ) -> std::io::Result<()> {
     let mut ui = UiState::default();
-    player.play(Instant::now());
+    let now = Instant::now();
+    if let Some(message) = message {
+        ui.flash_for(message, now, STARTUP_MESSAGE);
+    }
+    player.play(now);
     loop {
         terminal.draw(|frame| ui::render(frame, player, &mut ui, theme))?;
         let now = Instant::now();
