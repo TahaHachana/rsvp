@@ -9,4 +9,5 @@ pub mod normalize;
 pub mod parse;
 pub mod player;
 pub mod state;
+pub mod timing;
 pub mod ui;

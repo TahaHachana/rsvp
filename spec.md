@@ -159,8 +159,8 @@ duration = base × length × (1 + punctuation + break) ÷ ramp
 | --- | --- |
 | `length` | By letter count (as in ORP): 1–3 → 0.9, 4–7 → 1.0, 8–11 → 1.2, 12+ → 1.5 |
 | `punctuation` | From `Pause`: `None` 0, `Comma` +0.5, `Clause` +0.75, `Sentence` +1.0 |
-| `break` | +1.5 if the next unit is a `Paragraph` or `Section` break, else 0 |
-| `ramp` | For the k-th word after a resume or seek (k = 0 … `ramp_words` − 1): `0.5 + 0.5 × k / ramp_words`, then 1.0 |
+| `break` | +1.5 if the next unit is a `Paragraph` or `Section` break, else 0. Quote markers in between are skipped, so a word ending a quoted paragraph still gets it |
+| `ramp` | For the k-th unit shown after a resume or seek (k = 0 … `ramp_words` − 1): `0.5 + 0.5 × k / ramp_words`, then 1.0. Words, headings and list cues all count. `ramp_words = 0` turns the ramp off |
 
 The additive terms are summed before multiplying, so they never compound. For example, `sentence.` (8 letters) before a paragraph break shows for `base × 1.2 × (1 + 1.0 + 1.5) = 4.2 × base`.
 
@@ -169,8 +169,9 @@ Other units:
 - `Heading`: `base × heading` (default 2.0) ÷ `ramp`, with no length or punctuation terms.
 - `Break(ListItem)`: shows the `•` cue for `base × list_item` (default 0.5).
 - `Break(Paragraph | Section | QuoteStart | QuoteEnd)`: no display time of its own. Paragraph and section pauses are charged to the preceding word through the `break` term.
+- `Block`: timed by its policy (spec › Block handling), not by this formula.
 
-All factors live in config. The ramp-up stops a resume from feeling abrupt. Scheduling uses `Instant` deadlines, not accumulated sleeps, so timing doesn't drift.
+All factors live in config (`[timing]`), including the length factors. WPM is at least 1. The ramp-up stops a resume from feeling abrupt. Scheduling uses `Instant` deadlines, not accumulated sleeps, so timing doesn't drift.
 
 ### ORP
 
@@ -238,6 +239,9 @@ split_long_words = false
 block_cue = true
 
 [timing]
+short_word = 0.9       # length factor, 1–3 letters
+long_word = 1.2        # 8–11 letters
+very_long_word = 1.5   # 12+ letters
 comma = 0.5
 clause = 0.75
 sentence = 1.0
@@ -292,6 +296,7 @@ src/
   state.rs         # resume positions
   model.rs         # Unit, Word, Block, Document
   normalize.rs     # tokenizing, ORP, pauses, index
+  timing.rs        # display time per unit, ramp
   parse/{mod,text,markdown,pdf}.rs
   player.rs        # state machine + clock, no terminal code
   ui/{mod,reader,panel,bars,help}.rs

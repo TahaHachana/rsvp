@@ -2,7 +2,7 @@
   "version": 18,
   "metadata": {
     "instance_id": "4f3f4f9f-aeec-4b8b-9cf7-c88ac3c753c4",
-    "saved_at": "2026-12-01T04:28:41.928312789Z",
+    "saved_at": "2026-12-01T04:30:37.580857356Z",
     "writer_version": "0.13.1",
     "writer_commit": "31c784413e00e53dcedce69f3b1d89e34d6db22d"
   },
@@ -144,8 +144,8 @@
       {
         "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
         "card_number": 6,
-        "column_id": "11beafe1-86a6-47bf-a5b9-ebc89e2f83d7",
-        "completed_at": null,
+        "column_id": "f19ac126-fdbe-4745-a184-62d86e322fd1",
+        "completed_at": "2026-12-01T04:30:37.580728030Z",
         "created_at": "2026-11-30T19:52:13.367131828Z",
         "description": "duration = base × length × (1 + punctuation + break) ÷ ramp, plus Heading and ListItem durations (spec › Timing). Factors come from a config struct. Unit tests including the `sentence.` → 4.2 × base example.",
         "due_date": null,
@@ -154,14 +154,14 @@
           "M1"
         ],
         "points": null,
-        "position": 5,
+        "position": 4,
         "prefix": "RSVP",
         "priority": "High",
         "sprint_id": null,
         "sprint_logs": [],
-        "status": "Todo",
+        "status": "Done",
         "title": "Timing formula and resume ramp",
-        "updated_at": "2026-11-30T19:52:13.367131828Z"
+        "updated_at": "2026-12-01T04:30:37.580727969Z"
       },
       {
         "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",

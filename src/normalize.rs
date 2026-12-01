@@ -94,6 +94,12 @@ fn is_letter(grapheme: &str) -> bool {
     grapheme.chars().next().is_some_and(char::is_alphanumeric)
 }
 
+/// Number of letters (alphanumeric graphemes) in a word, as used for ORP
+/// and word-length timing.
+pub fn letter_count(word: &str) -> usize {
+    word.graphemes(true).filter(|g| is_letter(g)).count()
+}
+
 fn grapheme_count(token: &str) -> usize {
     token.graphemes(true).count()
 }
