@@ -1,6 +1,6 @@
 [package]
 name = "rsvp"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 description = "Speed-read text, Markdown and PDF in the terminal, one word at a time"
 license = "MIT"
