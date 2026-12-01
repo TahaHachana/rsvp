@@ -150,7 +150,7 @@ Code is not read in a straight line, so it is never played word by word. Every b
 - Inline code: shown as a word in the code colour.
 - Links: only the anchor text is shown, underlined.
 - List items: a `•` cue at the pivot column and a short pause before each item.
-- Quotes: words between `QuoteStart` and `QuoteEnd` show a `▌` marker to the left of the reading line, one per nesting level.
+- Quotes: everything shown between `QuoteStart` and `QuoteEnd` (words, headings, cues, block lines) has a dim `▌` marker per nesting level at the left edge of the reading line: two columns apart, three rows tall, and never reaching the pivot column.
 - Headings: shown as their own unit, centred, bold and in the accent colour, held for 2× the normal interval. A heading wider than the line ends in `…`.
 
 ## Playback engine

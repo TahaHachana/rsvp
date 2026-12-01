@@ -17,7 +17,7 @@
 use std::time::{Duration, Instant};
 
 use crate::blocks::{self, BlockSettings, Policy, SKIP_PLACEHOLDER};
-use crate::model::{Block, BlockKind, BreakKind, Document, Unit};
+use crate::model::{quote_depths, Block, BlockKind, BreakKind, Document, Unit};
 use crate::timing::{self, Timing};
 
 pub const MIN_WPM: u32 = 50;
@@ -79,6 +79,8 @@ pub struct Player {
     ramp_k: usize,
     /// The most recently skipped block, which `e` can expand.
     last_skipped: Option<usize>,
+    /// Quote nesting depth at each unit.
+    quote_depths: Vec<u8>,
 }
 
 impl Player {
@@ -86,6 +88,7 @@ impl Player {
     /// document has nothing to show.
     pub fn new(doc: Document, timing: Timing, blocks: BlockSettings, wpm: u32) -> Self {
         let first = next_shown(&doc.units, 0);
+        let quote_depths = quote_depths(&doc.units);
         Self {
             pos: first.unwrap_or(0),
             phase: Phase::Unit,
@@ -101,6 +104,7 @@ impl Player {
             deadline: None,
             ramp_k: 0,
             last_skipped: None,
+            quote_depths,
         }
     }
 
@@ -122,6 +126,11 @@ impl Player {
 
     pub fn block_settings(&self) -> &BlockSettings {
         &self.blocks
+    }
+
+    /// How many block quotes the current unit is inside.
+    pub fn quote_depth(&self) -> u8 {
+        self.quote_depths.get(self.pos).copied().unwrap_or(0)
     }
 
     /// The current unit.
@@ -769,6 +778,25 @@ mod tests {
         run_until(&mut p, t0, State::InBlock, 3);
         p.toggle(t0 + Duration::from_secs(1));
         assert_eq!(p.state(), State::Finished);
+    }
+
+    #[test]
+    fn quote_depth_follows_the_position() {
+        let t0 = Instant::now();
+        let mut p = player(vec![
+            word("aaaa"),
+            Unit::Break(BreakKind::QuoteStart),
+            word("bbbb"),
+            Unit::Break(BreakKind::QuoteEnd),
+            word("cccc"),
+        ]);
+        assert_eq!(p.quote_depth(), 0);
+        p.play(t0);
+        let t1 = t0 + ramped(0, 1.0);
+        p.tick(t1);
+        assert_eq!((p.position(), p.quote_depth()), (2, 1));
+        p.tick(t1 + ramped(1, 1.0));
+        assert_eq!((p.position(), p.quote_depth()), (4, 0));
     }
 
     #[test]

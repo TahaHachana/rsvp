@@ -20,11 +20,13 @@ const GUIDE_ABOVE: &str = "╷";
 const GUIDE_BELOW: &str = "╵";
 const LIST_CUE: &str = "•";
 const BLOCK_CUE: &str = "▸";
+const QUOTE_MARK: &str = "▌";
 
 pub struct Reader<'a> {
     view: View<'a>,
     theme: &'a Theme,
     guides: bool,
+    quote: u8,
 }
 
 impl<'a> Reader<'a> {
@@ -33,7 +35,15 @@ impl<'a> Reader<'a> {
             view,
             theme,
             guides: true,
+            quote: 0,
         }
+    }
+
+    /// How many block quotes the unit is inside: one `▌` marker each, to
+    /// the left of the reading line.
+    pub fn quote(mut self, depth: u8) -> Self {
+        self.quote = depth;
+        self
     }
 
     /// Turns the guide marks above and below the pivot on or off.
@@ -101,6 +111,9 @@ impl Widget for Reader<'_> {
             }
             View::Unit(Unit::Break(_)) | View::Nothing => guides = false,
         }
+        if !matches!(self.view, View::Nothing) {
+            draw_quote_marks(self.quote, area, pivot_x, y, dim, buf);
+        }
         if guides {
             if y > area.y {
                 buf.set_string(pivot_x, y - 1, GUIDE_ABOVE, dim);
@@ -108,6 +121,22 @@ impl Widget for Reader<'_> {
             if y + 1 < area.bottom() {
                 buf.set_string(pivot_x, y + 1, GUIDE_BELOW, dim);
             }
+        }
+    }
+}
+
+/// Draws `depth` quote markers, two columns apart, from the left edge of
+/// the reading line, as a bar three rows tall. Markers stop short of the
+/// pivot column so they never cover it.
+fn draw_quote_marks(depth: u8, area: Rect, pivot_x: u16, y: u16, style: Style, buf: &mut Buffer) {
+    let rows = y.saturating_sub(1).max(area.y)..=(y + 1).min(area.bottom() - 1);
+    for i in 0..u16::from(depth) {
+        let x = area.x + 1 + 2 * i;
+        if x + 1 >= pivot_x {
+            break;
+        }
+        for row in rows.clone() {
+            buf.set_string(x, row, QUOTE_MARK, style);
         }
     }
 }
@@ -461,6 +490,31 @@ mod tests {
         };
         let buf = render_view(View::Placeholder(&image), 80, 24);
         assert_eq!(row(&buf, 12).trim(), "⟨image · diagram⟩");
+    }
+
+    #[test]
+    fn quote_markers_one_per_level_left_of_the_word() {
+        let word = Unit::Word(words("quoted").remove(0));
+        let area = Rect::new(0, 0, 80, 24);
+        let mut buf = Buffer::empty(area);
+        Reader::new(View::Unit(&word), &Theme::default())
+            .quote(2)
+            .render(area, &mut buf);
+        for row in 11..=13 {
+            assert_eq!(buf[(1, row)].symbol(), QUOTE_MARK, "row {row}");
+            assert_eq!(buf[(3, row)].symbol(), QUOTE_MARK, "row {row}");
+            assert_eq!(buf[(5, row)].symbol(), " ");
+        }
+        assert_eq!(buf[(1, 12)].fg, Color::DarkGray);
+        assert_eq!(buf[(32, 12)].symbol(), "o", "pivot untouched");
+
+        // Absurd depth stops before the pivot column.
+        let mut buf = Buffer::empty(area);
+        Reader::new(View::Unit(&word), &Theme::default())
+            .quote(200)
+            .render(area, &mut buf);
+        assert_eq!(buf[(32, 12)].symbol(), "o");
+        assert_eq!(buf[(31, 12)].symbol(), "u", "word left of the pivot intact");
     }
 
     #[test]

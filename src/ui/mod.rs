@@ -59,7 +59,8 @@ pub fn render(frame: &mut Frame, player: &Player, ui: &mut UiState, theme: &Them
         }
         view => {
             ui.panel.close();
-            frame.render_widget(reader::Reader::new(view, theme), area);
+            let reader = reader::Reader::new(view, theme).quote(player.quote_depth());
+            frame.render_widget(reader, area);
         }
     }
 }
@@ -180,6 +181,20 @@ mod tests {
         t.draw(|f| render(f, &p, &mut UiState::default(), &Theme::default()))
             .unwrap();
         assert!(screen(&t).contains("Hello"));
+    }
+
+    #[test]
+    fn markdown_quotes_get_markers_on_screen() {
+        let units = crate::parse::markdown::units("> > Deep thought", &NormalizeOptions::default());
+        let doc = Document::new(units, SourceMeta::new(None, Format::Markdown, b""));
+        let p = Player::new(doc, Timing::default(), BlockSettings::default(), 300);
+        let mut t = Terminal::new(TestBackend::new(80, 24)).unwrap();
+        t.draw(|f| render(f, &p, &mut UiState::default(), &Theme::default()))
+            .unwrap();
+        let buf = t.backend().buffer();
+        assert_eq!(buf[(1, 12)].symbol(), "▌");
+        assert_eq!(buf[(3, 12)].symbol(), "▌");
+        assert!(screen(&t).contains("Deep"));
     }
 
     #[test]
