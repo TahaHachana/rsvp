@@ -291,6 +291,23 @@ impl Player {
         }
     }
 
+    /// How far through the document the current unit is, 0–100, measured
+    /// in units. [`Player::jump_to_percent`] is its inverse.
+    pub fn percent(&self) -> u8 {
+        let len = self.doc.units.len();
+        if len == 0 {
+            return 0;
+        }
+        (self.pos * 100 / len).min(100) as u8
+    }
+
+    /// Jumps to `percent` (clamped to 100) of the way through the document,
+    /// like [`Player::jump_to`].
+    pub fn jump_to_percent(&mut self, percent: u8, now: Instant) {
+        let len = self.doc.units.len();
+        self.jump_to(len * usize::from(percent.min(100)) / 100, now);
+    }
+
     /// Sets the speed, clamped to `MIN_WPM..=MAX_WPM`. The current step
     /// keeps its deadline; the new speed applies from the next one.
     pub fn set_wpm(&mut self, wpm: u32) {
@@ -1059,6 +1076,23 @@ mod tests {
         assert_eq!(p.position(), 2, "past the end: last shown unit");
         p.jump_to(0, t0);
         assert_eq!(p.position(), 0);
+    }
+
+    #[test]
+    fn percent_and_jump_to_percent() {
+        let t0 = Instant::now();
+        let words: Vec<Unit> = (0..200).map(|_| word("aaaa")).collect();
+        let mut p = player(words);
+        assert_eq!(p.percent(), 0);
+        p.jump_to_percent(42, t0);
+        assert_eq!((p.position(), p.percent()), (84, 42));
+        p.jump_to_percent(100, t0);
+        assert_eq!(p.position(), 199, "100% is the last unit");
+        p.jump_to_percent(250, t0);
+        assert_eq!(p.position(), 199, "clamped");
+        p.jump_to_percent(0, t0);
+        assert_eq!(p.position(), 0);
+        assert_eq!(player(vec![]).percent(), 0);
     }
 
     #[test]

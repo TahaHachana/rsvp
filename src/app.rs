@@ -30,6 +30,9 @@ pub fn handle_key(player: &mut Player, ui: &mut UiState, key: KeyEvent, now: Ins
     if key.kind != KeyEventKind::Press {
         return Action::Continue;
     }
+    if ui.percent_input.is_some() && percent_prompt(player, ui, key, now) {
+        return Action::Continue;
+    }
     // In an open block, arrows and hjkl scroll. Scrolling means the reader
     // is studying the block, so a `timed` countdown stops.
     if player.state() == State::InBlock {
@@ -62,6 +65,7 @@ pub fn handle_key(player: &mut Player, ui: &mut UiState, key: KeyEvent, now: Ins
         // Raw mode turns Ctrl+C into a key press instead of a signal.
         KeyCode::Char('c') if key.modifiers.contains(KeyModifiers::CONTROL) => return Action::Quit,
         KeyCode::Char(' ') => player.toggle(now),
+        KeyCode::Char('g') => ui.percent_input = Some(String::new()),
         KeyCode::Left | KeyCode::Right => {
             let by = if key.modifiers.contains(KeyModifiers::SHIFT) {
                 Seek::Sentence
@@ -99,6 +103,38 @@ pub fn handle_key(player: &mut Player, ui: &mut UiState, key: KeyEvent, now: Ins
         _ => {}
     }
     Action::Continue
+}
+
+/// Handles a key while the `g` percentage prompt is open. Digits (up to
+/// three), Backspace, Enter and Esc belong to the prompt; any other key
+/// closes it and is then handled as usual. Returns whether the key was
+/// used up.
+fn percent_prompt(player: &mut Player, ui: &mut UiState, key: KeyEvent, now: Instant) -> bool {
+    let Some(digits) = &mut ui.percent_input else {
+        return false;
+    };
+    match key.code {
+        KeyCode::Char(c @ '0'..='9') => {
+            if digits.len() < 3 {
+                digits.push(c);
+            }
+        }
+        KeyCode::Backspace => {
+            digits.pop();
+        }
+        KeyCode::Enter => {
+            if let Ok(percent) = digits.parse::<u16>() {
+                player.jump_to_percent(percent.min(100) as u8, now);
+            }
+            ui.percent_input = None;
+        }
+        KeyCode::Esc => ui.percent_input = None,
+        _ => {
+            ui.percent_input = None;
+            return false;
+        }
+    }
+    true
 }
 
 /// Runs until the user quits. Playback starts right away.
@@ -348,6 +384,78 @@ mod tests {
         assert_eq!(text(&p), "# A");
         handle_key(&mut p, &mut ui, press(KeyCode::Left), now);
         assert_eq!(text(&p), "# A", "nothing before the start");
+    }
+
+    fn long_player() -> Player {
+        let text = "word ".repeat(200);
+        let units = crate::parse::text::units(&text, &NormalizeOptions::default());
+        let doc = Document::new(units, SourceMeta::new(None, Format::Text, b""));
+        Player::new(doc, Timing::default(), BlockSettings::default(), 300)
+    }
+
+    fn keys(p: &mut Player, ui: &mut UiState, codes: &[KeyCode]) {
+        for &c in codes {
+            handle_key(p, ui, press(c), Instant::now());
+        }
+    }
+
+    #[test]
+    fn g_digits_enter_jumps_to_a_percentage() {
+        let (mut p, mut ui) = (long_player(), UiState::default());
+        keys(
+            &mut p,
+            &mut ui,
+            &[KeyCode::Char('g'), KeyCode::Char('4'), KeyCode::Char('2')],
+        );
+        assert_eq!(ui.percent_input.as_deref(), Some("42"));
+        assert_eq!(p.position(), 0, "nothing happens before Enter");
+        keys(&mut p, &mut ui, &[KeyCode::Enter]);
+        assert_eq!((p.position(), p.percent()), (84, 42));
+        assert_eq!(ui.percent_input, None);
+    }
+
+    #[test]
+    fn percent_prompt_editing_and_cancelling() {
+        let (mut p, mut ui) = (long_player(), UiState::default());
+        // Backspace, three-digit limit, clamp to 100.
+        let codes = [
+            KeyCode::Char('g'),
+            KeyCode::Char('9'),
+            KeyCode::Backspace,
+            KeyCode::Char('5'),
+            KeyCode::Char('0'),
+            KeyCode::Char('0'),
+            KeyCode::Char('7'),
+        ];
+        keys(&mut p, &mut ui, &codes);
+        assert_eq!(ui.percent_input.as_deref(), Some("500"));
+        keys(&mut p, &mut ui, &[KeyCode::Enter]);
+        assert_eq!(p.position(), 199, "over 100 means the end");
+
+        // Esc cancels without moving.
+        keys(
+            &mut p,
+            &mut ui,
+            &[KeyCode::Char('g'), KeyCode::Char('1'), KeyCode::Esc],
+        );
+        assert_eq!((ui.percent_input.clone(), p.position()), (None, 199));
+
+        // Enter with no digits does nothing.
+        keys(&mut p, &mut ui, &[KeyCode::Char('g'), KeyCode::Enter]);
+        assert_eq!(p.position(), 199);
+
+        // Any other key closes the prompt and does its own job.
+        keys(
+            &mut p,
+            &mut ui,
+            &[KeyCode::Char('g'), KeyCode::Char('5'), KeyCode::Left],
+        );
+        assert_eq!((ui.percent_input.clone(), p.position()), (None, 198));
+        keys(&mut p, &mut ui, &[KeyCode::Char('g')]);
+        assert_eq!(
+            handle_key(&mut p, &mut ui, press(KeyCode::Char('q')), Instant::now()),
+            Action::Quit
+        );
     }
 
     #[test]

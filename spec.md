@@ -203,7 +203,7 @@ The word is split into grapheme clusters, and the "letters" are its alphanumeric
 ### Navigation
 
 - Seek by word, sentence or paragraph, backward and forward, using the document index. Seeking back goes to the start of the current sentence or paragraph if the reader is past it, otherwise to the previous one, like a media player's back button.
-- Jump to the next or previous heading, and to a percentage (`g` then digits).
+- Jump to the next or previous heading, and to a percentage (`g` then digits). Percentages count units through the document, the same measure the progress bar uses; `--from PERCENT` takes the same path at startup.
 - Seeking while playing keeps playing, with the speed ramp restarted, and seeking into a block opens it according to its policy (cue first for `pause`/`timed`). Seeking while paused, from an open block, or from the end leaves the player paused at the target; a block there shows its label until Space. Word seeks step over paragraph and quote markers.
 - **Peek:** shows the current paragraph as wrapped text with the current word highlighted. Playback is paused while peeking.
 
@@ -227,14 +227,14 @@ The word is split into grapheme clusters, and the "letters" are its alphanumeric
 | `←` / `→` | Back / forward one word (one sentence with `Shift`) |
 | `[` / `]` | Previous / next paragraph |
 | `{` / `}` | Previous / next heading |
-| `g` + digits + `Enter` | Jump to a percentage |
+| `g` + digits + `Enter` | Jump to a percentage. The prompt shows on the bottom row; up to 3 digits, over 100 means the end, `Backspace` edits, `Esc` cancels, and any other key cancels and then acts as usual |
 | `p` | Peek at the current paragraph |
 | `e` | Expand the most recently skipped block (see `skip`) |
 | `b` | On a block, switch its type to the next policy (pause → timed → lines → skip) for this session. The block restarts under the new policy at once, without the cue, and playback resumes if paused |
 | `j` / `k`, `h` / `l` | Scroll inside a block panel |
 | `f` | Focus mode |
 | `?` | Help overlay |
-| `Esc` | Close the help overlay or peek; does nothing otherwise |
+| `Esc` | Close the help overlay or peek, or cancel the `g` prompt; does nothing otherwise |
 | `q` / `Ctrl+C` | Quit from any state (saves position) |
 
 Keys depend on state: in `InBlock`, `↑`/`↓` scroll the panel, and `+`/`-` are the only WPM keys.

@@ -50,6 +50,8 @@ pub const FLASH: Duration = Duration::from_millis(1500);
 pub struct UiState {
     pub panel: panel::PanelState,
     flash: Option<(String, Instant)>,
+    /// Digits typed after `g`, while the percentage prompt is open.
+    pub percent_input: Option<String>,
 }
 
 impl UiState {
@@ -93,15 +95,21 @@ pub fn render(frame: &mut Frame, player: &Player, ui: &mut UiState, theme: &Them
             frame.render_widget(reader, area);
         }
     }
-    if let Some(message) = ui.message(Instant::now()) {
-        let row = Rect {
-            y: area.bottom() - 1,
-            height: 1,
-            ..area
-        };
-        let text = Paragraph::new(message.to_owned())
+    // The bottom row: the percentage prompt, else a status message.
+    let row = Rect {
+        y: area.bottom() - 1,
+        height: 1,
+        ..area
+    };
+    let bottom = match (&ui.percent_input, ui.message(Instant::now())) {
+        (Some(digits), _) => Some((format!("go to {digits}▏%"), theme.accent)),
+        (None, Some(message)) => Some((message.to_owned(), theme.dim)),
+        (None, None) => None,
+    };
+    if let Some((text, colour)) = bottom {
+        let text = Paragraph::new(text)
             .alignment(Alignment::Center)
-            .style(Style::default().fg(theme.dim));
+            .style(Style::default().fg(colour));
         frame.render_widget(text, row);
     }
 }
@@ -254,6 +262,19 @@ mod tests {
             .unwrap();
         let last = screen(&t).lines().last().unwrap().trim().to_owned();
         assert_eq!(last, "code: timed");
+    }
+
+    #[test]
+    fn percent_prompt_takes_the_bottom_row_over_a_message() {
+        let p = player("Hello");
+        let mut ui = UiState::default();
+        ui.flash("code: timed", Instant::now());
+        ui.percent_input = Some("42".to_owned());
+        let mut t = Terminal::new(TestBackend::new(80, 24)).unwrap();
+        t.draw(|f| render(f, &p, &mut ui, &Theme::default()))
+            .unwrap();
+        let last = screen(&t).lines().last().unwrap().trim().to_owned();
+        assert_eq!(last, "go to 42▏%");
     }
 
     #[test]
