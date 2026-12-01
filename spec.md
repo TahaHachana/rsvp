@@ -75,7 +75,10 @@ pub struct Document {
 - Parsers return `Result<Document, ParseError>` and must not panic on malformed input.
 - Inline code (`` `foo` ``) stays a `Word` with `InlineStyle::Code`. Only fenced or indented code becomes `Block::Code`.
 - Words over 13 characters (grapheme clusters) may be split, each piece but the last ending in a hyphen. A word with hyphens splits at them; otherwise it splits into equal chunks of at most 10 characters. URLs and inline code are never split. This is a config option, off by default.
-- The document index is built once after parsing, so navigation is a binary search.
+- The document index is built once after parsing (in `Document::new`), so navigation is a binary search:
+  - A paragraph starts at the first word after a paragraph or section break (or at the start), and at every heading, block and list-item cue, so `[`/`]` step through a list item by item.
+  - A sentence starts at every paragraph start and at the word after one that ends a sentence (`Pause::Sentence`). A list item's sentence starts at its `•` cue.
+  - Quote markers neither start nor end anything.
 - `units` is strictly flat: no unit contains other units. A unit index is the only position used for seeking, the index and resume state.
 - Block quotes are delimited by `Break(QuoteStart)` and `Break(QuoteEnd)` markers. They may nest; the renderer tracks the depth.
 - `Pause` is detected after stripping trailing closing quotes and brackets, so `end."` and `(see above).` both count as `Sentence`.
@@ -199,7 +202,7 @@ The word is split into grapheme clusters, and the "letters" are its alphanumeric
 
 ### Navigation
 
-- Seek by word, sentence or paragraph, backward and forward, using the document index.
+- Seek by word, sentence or paragraph, backward and forward, using the document index. Seeking back goes to the start of the current sentence or paragraph if the reader is past it, otherwise to the previous one, like a media player's back button.
 - Jump to the next or previous heading, and to a percentage (`g` then digits).
 - Seeking while playing keeps playing. Seeking into a block opens it according to its policy.
 - **Peek:** shows the current paragraph as wrapped text with the current word highlighted. Playback is paused while peeking.

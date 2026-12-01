@@ -1,8 +1,8 @@
 {
   "version": 18,
   "metadata": {
-    "instance_id": "e04220e0-ed0e-4ddf-9907-adb196a6e54e",
-    "saved_at": "2026-12-01T06:31:14.219047729Z",
+    "instance_id": "1a84e620-4c2b-4972-a2c7-6f33852a3bd8",
+    "saved_at": "2026-12-01T12:38:26.681440120Z",
     "writer_version": "0.13.1",
     "writer_commit": "31c784413e00e53dcedce69f3b1d89e34d6db22d"
   },
@@ -73,6 +73,29 @@
         "status": "Done",
         "title": "Core types in model.rs",
         "updated_at": "2026-11-30T19:58:09.084255526Z"
+      },
+      {
+        "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
+        "card_number": 18,
+        "column_id": "4b466377-7407-4627-a464-6ff83657f01b",
+        "completed_at": null,
+        "created_at": "2026-11-30T19:52:45.228343127Z",
+        "description": "Document index, sentence/paragraph/heading seek, peek, percentage jump, progress bar. See spec.md › Navigation.",
+        "due_date": null,
+        "id": "d45f77a2-ef77-49f1-8216-1df3b21067fa",
+        "labels": [
+          "M3",
+          "milestone"
+        ],
+        "points": null,
+        "position": 1,
+        "prefix": "RSVP",
+        "priority": "Medium",
+        "sprint_id": null,
+        "sprint_logs": [],
+        "status": "InProgress",
+        "title": "M3: Navigation",
+        "updated_at": "2026-12-01T12:37:40.579521443Z"
       },
       {
         "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
@@ -408,32 +431,9 @@
       },
       {
         "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
-        "card_number": 18,
-        "column_id": "11beafe1-86a6-47bf-a5b9-ebc89e2f83d7",
-        "completed_at": null,
-        "created_at": "2026-11-30T19:52:45.228343127Z",
-        "description": "Document index, sentence/paragraph/heading seek, peek, percentage jump, progress bar. See spec.md › Navigation.",
-        "due_date": null,
-        "id": "d45f77a2-ef77-49f1-8216-1df3b21067fa",
-        "labels": [
-          "M3",
-          "milestone"
-        ],
-        "points": null,
-        "position": 17,
-        "prefix": "RSVP",
-        "priority": "Medium",
-        "sprint_id": null,
-        "sprint_logs": [],
-        "status": "Todo",
-        "title": "M3: Navigation",
-        "updated_at": "2026-11-30T19:52:45.228343127Z"
-      },
-      {
-        "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
         "card_number": 19,
-        "column_id": "11beafe1-86a6-47bf-a5b9-ebc89e2f83d7",
-        "completed_at": null,
+        "column_id": "f19ac126-fdbe-4745-a184-62d86e322fd1",
+        "completed_at": "2026-12-01T12:38:26.681354529Z",
         "created_at": "2026-11-30T19:52:45.237739182Z",
         "description": "Build `sentences`, `paragraphs` and `headings` once after normalizing, so every seek is a binary search. Unit tests on fixtures.",
         "due_date": null,
@@ -442,14 +442,14 @@
           "M3"
         ],
         "points": null,
-        "position": 18,
+        "position": 17,
         "prefix": "RSVP",
         "priority": "Medium",
         "sprint_id": null,
         "sprint_logs": [],
-        "status": "Todo",
+        "status": "Done",
         "title": "Document index",
-        "updated_at": "2026-11-30T19:52:45.237739182Z"
+        "updated_at": "2026-12-01T12:38:26.681354425Z"
       },
       {
         "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",

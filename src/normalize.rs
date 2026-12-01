@@ -6,7 +6,7 @@
 
 use unicode_segmentation::UnicodeSegmentation;
 
-use crate::model::{InlineStyle, Pause, Word};
+use crate::model::{BreakKind, InlineStyle, Pause, Unit, Word};
 
 /// Words longer than this many graphemes are split when
 /// [`NormalizeOptions::split_long_words`] is on.
@@ -89,6 +89,86 @@ fn word(text: String, pause: Pause, style: InlineStyle) -> Word {
         pause,
         style,
     }
+}
+
+/// Where sentences and paragraphs start, and every heading: unit indices
+/// in ascending order.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Index {
+    pub sentences: Vec<usize>,
+    pub paragraphs: Vec<usize>,
+    /// `(unit index, level, text)`.
+    pub headings: Vec<(usize, u8, String)>,
+}
+
+/// Builds the document index in one pass.
+///
+/// - A paragraph starts at the first word after a paragraph or section break
+///   (or at the start), and at every heading, block and list-item cue.
+/// - A sentence starts at every paragraph start and at the word after a
+///   word that ends a sentence. A list item's sentence starts at its cue.
+/// - Quote markers are ignored: they neither start nor end anything.
+pub fn build_index(units: &[Unit]) -> Index {
+    let mut index = Index::default();
+    let mut new_paragraph = true;
+    let mut new_sentence = true;
+    for (i, unit) in units.iter().enumerate() {
+        match unit {
+            Unit::Break(BreakKind::Paragraph | BreakKind::Section) => {
+                new_paragraph = true;
+                new_sentence = true;
+            }
+            Unit::Break(BreakKind::QuoteStart | BreakKind::QuoteEnd) => {}
+            Unit::Break(BreakKind::ListItem) => {
+                index.paragraphs.push(i);
+                index.sentences.push(i);
+                new_paragraph = false;
+                new_sentence = false;
+            }
+            Unit::Heading { level, text } => {
+                index.paragraphs.push(i);
+                index.sentences.push(i);
+                index.headings.push((i, *level, text.clone()));
+                new_paragraph = true;
+                new_sentence = true;
+            }
+            Unit::Block(_) => {
+                index.paragraphs.push(i);
+                index.sentences.push(i);
+                new_paragraph = true;
+                new_sentence = true;
+            }
+            Unit::Word(word) => {
+                if new_paragraph {
+                    index.paragraphs.push(i);
+                }
+                if new_sentence {
+                    index.sentences.push(i);
+                }
+                new_paragraph = false;
+                new_sentence = word.pause == Pause::Sentence;
+            }
+        }
+    }
+    index
+}
+
+/// Seeking back through `starts` from `pos`: the start of the span `pos` is
+/// in if `pos` is past it, otherwise the start before. Like a media
+/// player's back button, pressing twice goes one further.
+pub fn seek_back(starts: &[usize], pos: usize) -> Option<usize> {
+    let at_or_before = starts.partition_point(|&s| s <= pos);
+    let current = at_or_before.checked_sub(1)?;
+    if starts[current] < pos {
+        Some(starts[current])
+    } else {
+        current.checked_sub(1).map(|i| starts[i])
+    }
+}
+
+/// Seeking forward through `starts` from `pos`: the first start after it.
+pub fn seek_forward(starts: &[usize], pos: usize) -> Option<usize> {
+    starts.get(starts.partition_point(|&s| s <= pos)).copied()
 }
 
 /// Splits prose into tokens on whitespace, keeping punctuation attached.
@@ -438,6 +518,89 @@ mod tests {
         assert_eq!(w[0].pause, Pause::None, "the dot is part of the code");
         assert_eq!(w[1].pause, Pause::Comma, "the comma follows the code");
         assert!(w[0].style.code && w[1].style.code);
+    }
+
+    fn md(text: &str) -> Vec<Unit> {
+        crate::parse::markdown::units(text, &NormalizeOptions::default())
+    }
+
+    #[test]
+    fn index_sentences_and_paragraphs() {
+        // 0 One 1 two. 2 Three 3 ¶ 4 Four. 5 Five
+        let units =
+            crate::parse::text::units("One two. Three\n\nFour. Five", &NormalizeOptions::default());
+        let index = build_index(&units);
+        assert_eq!(index.paragraphs, [0, 4]);
+        assert_eq!(index.sentences, [0, 2, 4, 5]);
+        assert!(index.headings.is_empty());
+    }
+
+    #[test]
+    fn index_headings_blocks_lists_and_quotes() {
+        let units =
+            md("# Title\n\nText.\n\n- one\n- two. More\n\n> Quoted. Here\n\n```\ncode\n```\n\nEnd");
+        let shape: Vec<String> = units
+            .iter()
+            .map(|u| match u {
+                Unit::Word(w) => w.text.clone(),
+                Unit::Heading { .. } => "H".into(),
+                Unit::Block(_) => "B".into(),
+                Unit::Break(BreakKind::ListItem) => "•".into(),
+                Unit::Break(BreakKind::QuoteStart) => "<".into(),
+                Unit::Break(BreakKind::QuoteEnd) => ">".into(),
+                Unit::Break(_) => "¶".into(),
+            })
+            .collect();
+        assert_eq!(
+            shape,
+            [
+                "H", "¶", "Text.", "¶", "•", "one", "•", "two.", "More", "¶", "<", "Quoted.",
+                "Here", ">", "¶", "B", "¶", "End"
+            ]
+        );
+        let index = build_index(&units);
+        assert_eq!(index.headings, [(0, 1, "Title".to_owned())]);
+        assert_eq!(index.paragraphs, [0, 2, 4, 6, 11, 15, 17]);
+        assert_eq!(index.sentences, [0, 2, 4, 6, 8, 11, 12, 15, 17]);
+    }
+
+    #[test]
+    fn index_of_nothing() {
+        assert_eq!(build_index(&[]), Index::default());
+        assert_eq!(
+            build_index(&[Unit::Break(BreakKind::Paragraph)]),
+            Index::default()
+        );
+    }
+
+    #[test]
+    fn document_new_builds_the_index() {
+        use crate::model::{Document, Format, SourceMeta};
+        let units = crate::parse::text::units("A. B", &NormalizeOptions::default());
+        let doc = Document::new(units, SourceMeta::new(None, Format::Text, b""));
+        assert_eq!(doc.sentences, [0, 1]);
+        assert_eq!(doc.paragraphs, [0]);
+    }
+
+    #[test]
+    fn seek_back_goes_to_the_current_start_then_the_previous() {
+        let starts = [0, 5, 9];
+        assert_eq!(seek_back(&starts, 7), Some(5), "mid-span: its own start");
+        assert_eq!(seek_back(&starts, 5), Some(0), "at a start: the one before");
+        assert_eq!(seek_back(&starts, 12), Some(9));
+        assert_eq!(seek_back(&starts, 0), None);
+        assert_eq!(seek_back(&[3, 8], 1), None, "before the first start");
+        assert_eq!(seek_back(&[], 4), None);
+    }
+
+    #[test]
+    fn seek_forward_goes_to_the_next_start() {
+        let starts = [0, 5, 9];
+        assert_eq!(seek_forward(&starts, 0), Some(5));
+        assert_eq!(seek_forward(&starts, 6), Some(9));
+        assert_eq!(seek_forward(&starts, 9), None);
+        assert_eq!(seek_forward(&[3], 0), Some(3));
+        assert_eq!(seek_forward(&[], 0), None);
     }
 
     #[test]
