@@ -230,6 +230,7 @@ The word is split into grapheme clusters, and the "letters" are its alphanumeric
 | `[` / `]` | Previous / next paragraph |
 | `{` / `}` | Previous / next heading |
 | `g` + digits + `Enter` | Jump to a percentage. The prompt shows on the bottom row; up to 3 digits, over 100 means the end, `Backspace` edits, `Esc` cancels, and any other key cancels and then acts as usual |
+| `t` | Table of contents: every section in a centred box over the current screen, indented by level, with its start % on the right; the section being read is marked `▸` and selected. `j`/`k`/`↑`/`↓` move, `PgUp`/`PgDn` page, `Home`/`End` go to the ends, `Enter` jumps there (playing carries on from it; paused stays paused there), `t`/`Esc` close. It pauses playback while open, like help. A document without sections says so instead |
 | `p` | Peek at the current paragraph |
 | `e` | Expand the most recently skipped block (see `skip`) |
 | `b` | On a block, switch its type to the next policy (pause → timed → lines → skip) for this session. The block restarts under the new policy at once, without the cue, and playback resumes if paused |

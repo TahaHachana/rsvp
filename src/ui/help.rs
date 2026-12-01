@@ -19,6 +19,7 @@ pub const KEYS: &[(&str, &str)] = &[
     ("[ / ]", "Previous / next paragraph"),
     ("{ / }", "Previous / next heading"),
     ("g 42 ⏎", "Jump to 42%"),
+    ("t", "Table of contents"),
     ("p", "Peek at the paragraph"),
     ("j k ↑ ↓", "Scroll an open block"),
     ("h l", "Scroll an open block sideways"),

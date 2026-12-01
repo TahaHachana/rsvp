@@ -94,6 +94,8 @@ pub struct UiState {
     pub focus: bool,
     /// The help overlay is open.
     pub help: bool,
+    /// The table of contents overlay, while open.
+    pub toc: Option<toc::TocState>,
 }
 
 impl UiState {
@@ -186,6 +188,9 @@ pub fn render(frame: &mut Frame, player: &Player, ui: &mut UiState, theme: &Them
             .alignment(Alignment::Center)
             .style(Style::default().fg(colour));
         frame.render_widget(text, row(area.bottom() - 1));
+    }
+    if let Some(state) = &mut ui.toc {
+        toc::render_toc(player, state, area, frame.buffer_mut(), theme);
     }
     if ui.help {
         help::render(area, frame.buffer_mut(), theme);
