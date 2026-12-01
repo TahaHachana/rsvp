@@ -2,8 +2,7 @@
 source: tests/parsers.rs
 expression: "common::dump(&doc.units)"
 ---
-word "Getting" orp=2
-word "Started" orp=2
+heading 1 "Getting Started"
 break Paragraph
 word "Rapid" orp=1
 word "serial" orp=2
@@ -47,17 +46,12 @@ word "shows" orp=1
 word "the" orp=1
 word "idea:" orp=1 Clause
 break Paragraph
-word "fn" orp=1
-word "main()" orp=1
-word "{" orp=0
-word "for" orp=1
-word "word" orp=1
-word "in" orp=1
-word "text.split_whitespace()" orp=5
-word "{" orp=0
-word "show(word);" orp=2 Clause
-word "}" orp=0
-word "}" orp=0
+code lang=None
+  |fn main() {
+  |    for word in text.split_whitespace() {
+  |        show(word);
+  |    }
+  |}
 break Paragraph
 word "Each" orp=1
 word "word" orp=1
@@ -74,7 +68,7 @@ word "one" orp=1
 word "replaces" orp=2
 word "it." orp=1 Sentence
 break Paragraph
-word "Timing" orp=2
+heading 2 "Timing"
 break Paragraph
 word "Longer" orp=2
 word "words" orp=1

@@ -224,3 +224,45 @@ fn quitting_and_reopening_resumes_at_the_same_place() {
 
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+/// Spec: a PDF with code in a monospace font gives a `Block::Code` with its
+/// line breaks kept.
+#[cfg(feature = "pdf")]
+#[test]
+fn pdf_monospace_code_becomes_a_code_block_with_its_lines() {
+    let doc = load(
+        &Input::File(fixture("sample.pdf")),
+        None,
+        &NormalizeOptions::default(),
+    )
+    .unwrap();
+    let code: Vec<&Block> = doc
+        .units
+        .iter()
+        .filter_map(|u| match u {
+            Unit::Block(b @ Block::Code { .. }) => Some(b),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        code,
+        [&Block::Code {
+            lang: None,
+            lines: vec![
+                "fn main() {".into(),
+                "    for word in text.split_whitespace() {".into(),
+                "        show(word);".into(),
+                "    }".into(),
+                "}".into(),
+            ],
+        }]
+    );
+
+    // With --no-detect the same code is read as words.
+    let words_only = NormalizeOptions {
+        detect_structure: false,
+        ..NormalizeOptions::default()
+    };
+    let doc = load(&Input::File(fixture("sample.pdf")), None, &words_only).unwrap();
+    assert!(!doc.units.iter().any(|u| matches!(u, Unit::Block(_))));
+}

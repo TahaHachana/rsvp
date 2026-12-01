@@ -12,6 +12,11 @@
 //! repeats at the same height near the top or bottom of most pages, and a
 //! lone page number near either edge.
 //!
+//! With structure detection on (the default; `--no-detect` turns it off),
+//! a run of lines set entirely in a monospace font becomes a
+//! `Block::Code`, with indentation rebuilt from x offsets, and lines set
+//! clearly larger than the body text become headings, levelled by size.
+//!
 //! Paragraphs break on a vertical gap over 1.5 × the typical line spacing,
 //! on a change of font size or between monospace and proportional text,
 //! and at a page break only if the last line ended a sentence. A word
@@ -22,7 +27,7 @@ use std::collections::{HashMap, HashSet};
 
 use mupdf::{Document, TextPageFlags};
 
-use crate::model::{BreakKind, InlineStyle, ParseError, Unit};
+use crate::model::{Block, BreakKind, InlineStyle, ParseError, Unit};
 use crate::normalize::{self, NormalizeOptions};
 
 /// Font sizes closer than this count as the same size.
@@ -43,6 +48,14 @@ const PAGE_NUMBER_BAND: f32 = 0.10;
 /// height when looking for running headers.
 const SAME_HEIGHT: f32 = 2.0;
 
+/// A heading is at least this many times the body size, and at least
+/// [`HEADING_MIN_STEP`] points larger.
+const HEADING_RATIO: f32 = 1.15;
+const HEADING_MIN_STEP: f32 = 1.0;
+
+/// Font names that mean monospace even without the fixed-pitch flag.
+const MONO_NAMES: [&str; 5] = ["mono", "courier", "consolas", "menlo", "code"];
+
 /// One line of text on a page, with the position and font of its first
 /// character. `y` is the baseline and grows downward, as in MuPDF.
 #[derive(Debug, Clone, PartialEq)]
@@ -53,6 +66,8 @@ pub struct Line {
     pub y: f32,
     pub size: f32,
     pub font: String,
+    /// Every visible character is in a monospace font (see
+    /// [`is_monospace_font`]).
     pub monospaced: bool,
     pub bold: bool,
     /// Width of the first character, for rebuilding code indentation.
@@ -102,7 +117,13 @@ pub fn extract(bytes: &[u8]) -> Result<Vec<Line>, ParseError> {
                         .as_ref()
                         .map(|f| f.name().to_owned())
                         .unwrap_or_default(),
-                    monospaced: font.as_ref().is_some_and(|f| f.is_monospaced()),
+                    monospaced: chars
+                        .iter()
+                        .filter(|c| c.char().is_some_and(|c| !c.is_whitespace()))
+                        .all(|c| {
+                            c.font()
+                                .is_some_and(|f| is_monospace_font(f.name(), f.is_monospaced()))
+                        }),
                     bold: font.as_ref().is_some_and(|f| f.is_bold()),
                     char_width: (quad.ur.x - quad.ul.x).abs(),
                     page_height,
@@ -116,19 +137,133 @@ pub fn extract(bytes: &[u8]) -> Result<Vec<Line>, ParseError> {
 /// Turns lines into units: paragraphs of words separated by breaks.
 pub fn units(lines: &[Line], opts: &NormalizeOptions) -> Vec<Unit> {
     let lines = remove_noise(lines);
-    let spacing = line_spacing(&lines);
+    let detect = opts.detect_structure;
+    let prose: Vec<Line> = lines.iter().filter(|l| !l.monospaced).cloned().collect();
+    let spacing = line_spacing(if prose.is_empty() { &lines } else { &prose });
+    let body = body_size(&lines);
+    let levels = heading_sizes(&lines, body);
     let mut out = Vec::new();
-    for paragraph in paragraphs(&lines, spacing) {
-        let words = normalize::words(&join(&paragraph), InlineStyle::default(), opts);
-        if words.is_empty() {
+    for group in paragraphs(&lines, spacing, detect) {
+        let new: Vec<Unit> = if detect && group.iter().all(|l| l.monospaced) {
+            vec![Unit::Block(code_block(&group))]
+        } else if let Some(level) = detect
+            .then(|| heading_level(&levels, group[0].size))
+            .flatten()
+        {
+            let text = join(&group)
+                .split_whitespace()
+                .collect::<Vec<_>>()
+                .join(" ");
+            vec![Unit::Heading { level, text }]
+        } else {
+            normalize::words(&join(&group), InlineStyle::default(), opts)
+                .into_iter()
+                .map(Unit::Word)
+                .collect()
+        };
+        if new.is_empty() {
             continue;
         }
         if !out.is_empty() {
             out.push(Unit::Break(BreakKind::Paragraph));
         }
-        out.extend(words.into_iter().map(Unit::Word));
+        out.extend(new);
     }
     out
+}
+
+/// Whether a font is monospace: its fixed-pitch flag, or a name like
+/// Courier, Consolas, Menlo or anything with "mono" or "code" in it.
+pub fn is_monospace_font(name: &str, fixed_pitch: bool) -> bool {
+    let name = name.to_ascii_lowercase();
+    fixed_pitch || MONO_NAMES.iter().any(|m| name.contains(m))
+}
+
+/// The body text size: the most common size, rounded to half points and
+/// weighted by how much text uses it, among proportional lines (all lines
+/// if there are none).
+fn body_size(lines: &[Line]) -> f32 {
+    let mut weight: HashMap<i32, usize> = HashMap::new();
+    let proportional = lines.iter().filter(|l| !l.monospaced);
+    let source: Vec<&Line> = if proportional.clone().next().is_some() {
+        proportional.collect()
+    } else {
+        lines.iter().collect()
+    };
+    for line in source {
+        *weight.entry(half_points(line.size)).or_default() += line.text.chars().count();
+    }
+    weight
+        .into_iter()
+        // Ties go to the smaller size.
+        .max_by_key(|&(size, chars)| (chars, -size))
+        .map_or(0.0, |(size, _)| size as f32 / 2.0)
+}
+
+fn half_points(size: f32) -> i32 {
+    (size * 2.0).round() as i32
+}
+
+/// The distinct heading sizes, largest first: sizes clearly above `body`.
+fn heading_sizes(lines: &[Line], body: f32) -> Vec<i32> {
+    let mut sizes: Vec<i32> = lines
+        .iter()
+        .filter(|l| !l.monospaced)
+        .filter(|l| l.size >= body * HEADING_RATIO && l.size - body >= HEADING_MIN_STEP)
+        .map(|l| half_points(l.size))
+        .collect();
+    sizes.sort_unstable_by(|a, b| b.cmp(a));
+    sizes.dedup();
+    sizes
+}
+
+/// The heading level for a line of `size`: its rank among the heading
+/// sizes, from 1, capped at 6. `None` if it is not heading-sized.
+fn heading_level(sizes: &[i32], size: f32) -> Option<u8> {
+    let rank = sizes.iter().position(|&s| s == half_points(size))?;
+    Some((rank + 1).min(6) as u8)
+}
+
+/// A code block from monospace lines: indentation rebuilt from each line's
+/// x offset over the character width, and blank lines from vertical gaps
+/// wider than the block's usual line spacing.
+fn code_block(lines: &[&Line]) -> Block {
+    let left = lines.iter().map(|l| l.x).fold(f32::INFINITY, f32::min);
+    let mut widths: Vec<f32> = lines
+        .iter()
+        .map(|l| l.char_width)
+        .filter(|w| *w > 0.0)
+        .collect();
+    widths.sort_by(f32::total_cmp);
+    let char_width = widths
+        .get(widths.len() / 2)
+        .copied()
+        .unwrap_or(lines[0].size * 0.6);
+    let mut gaps: Vec<f32> = lines
+        .windows(2)
+        .filter(|w| w[0].page == w[1].page)
+        .map(|w| w[1].y - w[0].y)
+        .filter(|&g| g > 0.0)
+        .collect();
+    gaps.sort_by(f32::total_cmp);
+    let spacing = gaps.first().copied();
+
+    let mut out = Vec::new();
+    for (i, line) in lines.iter().enumerate() {
+        if let (Some(prev), Some(spacing)) = (i.checked_sub(1).map(|j| lines[j]), spacing) {
+            let gap = line.y - prev.y;
+            if prev.page == line.page && gap > 0.0 {
+                let blanks = (gap / spacing).round() as usize;
+                out.extend(std::iter::repeat_n(String::new(), blanks.saturating_sub(1)));
+            }
+        }
+        let indent = ((line.x - left) / char_width).round().max(0.0) as usize;
+        out.push(format!("{}{}", " ".repeat(indent), line.text.trim()));
+    }
+    Block::Code {
+        lang: None,
+        lines: out,
+    }
 }
 
 /// Drops running headers and footers, and lone page numbers.
@@ -213,12 +348,14 @@ fn line_spacing(lines: &[Line]) -> f32 {
     gaps[(gaps.len() - 1) / 2]
 }
 
-/// Groups lines into paragraphs.
-fn paragraphs(lines: &[Line], spacing: f32) -> Vec<Vec<&Line>> {
+/// Groups lines into paragraphs. With `detect`, a run of monospace lines
+/// stays together across gaps and pages: it is one code block.
+fn paragraphs(lines: &[Line], spacing: f32, detect: bool) -> Vec<Vec<&Line>> {
     let mut out: Vec<Vec<&Line>> = Vec::new();
     for line in lines {
         let starts_new = match out.last().and_then(|p| p.last()) {
             None => true,
+            Some(prev) if detect && prev.monospaced && line.monospaced => false,
             Some(prev) => breaks_between(prev, line, spacing),
         };
         if starts_new {
@@ -338,8 +475,9 @@ mod tests {
         let mut code = line(128.0, "let x = 1;");
         code.monospaced = true;
         let lines = [heading, line(114.0, "Body"), code];
+        // Detection off: this is about where paragraphs break.
         assert_eq!(
-            parse_lines(&lines),
+            texts(&parse_with(&lines, false)),
             ["Title", "¶", "Body", "¶", "let", "x", "=", "1;"]
         );
     }
@@ -488,6 +626,162 @@ mod tests {
         for text in ["", "Chapter 1", "3.14", "Page", "invalid", "12a"] {
             assert!(!is_page_number(text), "{text}");
         }
+    }
+
+    fn mono(y: f32, x: f32, text: &str) -> Line {
+        Line {
+            x,
+            size: 10.0,
+            font: "Courier".to_owned(),
+            monospaced: true,
+            char_width: 6.0,
+            ..line(y, text)
+        }
+    }
+
+    fn sized(y: f32, size: f32, text: &str) -> Line {
+        Line {
+            size,
+            ..line(y, text)
+        }
+    }
+
+    fn parse_with(lines: &[Line], detect: bool) -> Vec<Unit> {
+        let opts = NormalizeOptions {
+            detect_structure: detect,
+            ..NormalizeOptions::default()
+        };
+        units(lines, &opts)
+    }
+
+    #[test]
+    fn monospace_runs_become_code_with_indentation_and_blank_lines() {
+        let lines = [
+            line(100.0, "Example:"),
+            mono(124.0, 90.0, "fn main() {"),
+            mono(136.0, 114.0, "go();"),
+            // A blank line: a double gap.
+            mono(160.0, 114.0, "stop();"),
+            mono(172.0, 90.0, "}"),
+            line(200.0, "Done."),
+        ];
+        let units = parse_with(&lines, true);
+        assert_eq!(
+            units[2],
+            Unit::Block(Block::Code {
+                lang: None,
+                lines: vec![
+                    "fn main() {".into(),
+                    "    go();".into(),
+                    "".into(),
+                    "    stop();".into(),
+                    "}".into()
+                ]
+            })
+        );
+        assert_eq!(texts(&units).last().unwrap(), "Done.");
+    }
+
+    #[test]
+    fn code_continues_across_a_page_break() {
+        let mut next = mono(80.0, 90.0, "}");
+        next.page = 1;
+        let lines = [
+            mono(700.0, 90.0, "loop {"),
+            mono(712.0, 114.0, "x();"),
+            next,
+        ];
+        let units = parse_with(&lines, true);
+        assert_eq!(units.len(), 1, "{units:?}");
+        let Unit::Block(Block::Code { lines, .. }) = &units[0] else {
+            panic!("expected code");
+        };
+        assert_eq!(lines, &["loop {", "    x();", "}"]);
+    }
+
+    #[test]
+    fn headings_are_levelled_by_size() {
+        let lines = [
+            sized(80.0, 18.0, "Getting Started"),
+            line(110.0, "Body text that is long enough to be the body size."),
+            sized(150.0, 14.0, "Timing"),
+            line(180.0, "More body text, also at the body size."),
+            sized(220.0, 18.0, "Next Chapter"),
+            sized(250.0, 11.5, "Slightly larger is not a heading"),
+        ];
+        let units = parse_with(&lines, true);
+        let headings: Vec<(u8, &str)> = units
+            .iter()
+            .filter_map(|u| match u {
+                Unit::Heading { level, text } => Some((*level, text.as_str())),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            headings,
+            [(1, "Getting Started"), (2, "Timing"), (1, "Next Chapter")]
+        );
+    }
+
+    #[test]
+    fn a_wrapped_heading_is_one_heading() {
+        let lines = [
+            sized(80.0, 18.0, "A long heading that"),
+            sized(100.0, 18.0, "wraps onto two lines"),
+            line(130.0, "Body text here, long enough to set the body size."),
+        ];
+        assert_eq!(
+            parse_with(&lines, true)[0],
+            Unit::Heading {
+                level: 1,
+                text: "A long heading that wraps onto two lines".into()
+            }
+        );
+    }
+
+    #[test]
+    fn no_detect_reads_everything_as_words() {
+        let lines = [
+            sized(80.0, 18.0, "Title"),
+            line(110.0, "Body text long enough to be the body."),
+            mono(134.0, 90.0, "let x = 1;"),
+        ];
+        let units = parse_with(&lines, false);
+        assert!(
+            units
+                .iter()
+                .all(|u| matches!(u, Unit::Word(_) | Unit::Break(_))),
+            "{units:?}"
+        );
+        assert_eq!(texts(&units)[0], "Title");
+    }
+
+    #[test]
+    fn body_size_is_weighted_by_text() {
+        let lines = [
+            sized(80.0, 18.0, "Big"),
+            sized(100.0, 18.0, "Big"),
+            sized(120.0, 18.0, "Big"),
+            line(
+                140.0,
+                "A single long line of body text outweighs three short headings.",
+            ),
+        ];
+        assert_eq!(body_size(&lines), 11.0);
+    }
+
+    #[test]
+    fn monospace_fonts_by_flag_or_name() {
+        for (name, flag) in [
+            ("Courier", false),
+            ("DejaVuSansMono", false),
+            ("ABCDEF+Consolas", false),
+            ("SourceCodePro-Regular", false),
+            ("Whatever", true),
+        ] {
+            assert!(is_monospace_font(name, flag), "{name}");
+        }
+        assert!(!is_monospace_font("Times-Roman", false));
     }
 
     #[test]

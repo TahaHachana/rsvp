@@ -15,11 +15,24 @@ pub const LONG_WORD_GRAPHEMES: usize = 13;
 /// Longest chunk, in graphemes, when a long word without hyphens is split.
 const MAX_CHUNK: usize = 10;
 
-#[derive(Debug, Clone, Copy, Default)]
+/// Options for the normalizer and parsers that change the units produced.
+#[derive(Debug, Clone, Copy)]
 pub struct NormalizeOptions {
     /// Split hyphenated and very long words into chunks with a trailing
     /// hyphen. Off by default (spec › Rules).
     pub split_long_words: bool,
+    /// PDF only: detect code blocks and headings from fonts. On by default;
+    /// `--no-detect` turns it off.
+    pub detect_structure: bool,
+}
+
+impl Default for NormalizeOptions {
+    fn default() -> Self {
+        Self {
+            split_long_words: false,
+            detect_structure: true,
+        }
+    }
 }
 
 /// Turns a run of prose in one inline style into words.
@@ -319,6 +332,7 @@ mod tests {
     fn split(text: &str) -> Vec<Word> {
         let opts = NormalizeOptions {
             split_long_words: true,
+            ..NormalizeOptions::default()
         };
         words(text, InlineStyle::default(), &opts)
     }
@@ -462,6 +476,7 @@ mod tests {
         };
         let opts = NormalizeOptions {
             split_long_words: true,
+            ..NormalizeOptions::default()
         };
         let w = words("std::collections::HashMap.", style, &opts);
         assert_eq!(texts(&w), ["std::collections::HashMap."]);
