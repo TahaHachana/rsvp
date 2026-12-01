@@ -2,7 +2,7 @@
   "version": 18,
   "metadata": {
     "instance_id": "1a84e620-4c2b-4972-a2c7-6f33852a3bd8",
-    "saved_at": "2026-12-01T15:52:13.541620690Z",
+    "saved_at": "2026-12-01T15:54:00.842908759Z",
     "writer_version": "0.13.1",
     "writer_commit": "31c784413e00e53dcedce69f3b1d89e34d6db22d"
   },
@@ -51,29 +51,6 @@
         "status": "Done",
         "title": "Scaffold crate and module layout",
         "updated_at": "2026-11-30T19:55:51.733884779Z"
-      },
-      {
-        "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
-        "card_number": 36,
-        "column_id": "4b466377-7407-4627-a464-6ff83657f01b",
-        "completed_at": null,
-        "created_at": "2026-12-01T15:44:58.330235463Z",
-        "description": "Readers of real books get lost: show where they are (section path, chapter n/total, chapter time left), pause at each new chapter, and let them jump via a table of contents. PDFs use their bookmarks; other documents use headings. Plan: ~/.claude/plans/looks-good-so-far-lexical-kitten-*.md",
-        "due_date": null,
-        "id": "cd16eba7-9677-43d5-b56d-c8b5adbee92a",
-        "labels": [
-          "M6",
-          "milestone"
-        ],
-        "points": null,
-        "position": 0,
-        "prefix": "RSVP",
-        "priority": "Medium",
-        "sprint_id": null,
-        "sprint_logs": [],
-        "status": "Todo",
-        "title": "M6: Sections and table of contents",
-        "updated_at": "2026-12-01T15:44:58.330235463Z"
       },
       {
         "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
@@ -184,28 +161,6 @@
         "status": "Done",
         "title": "Player state machine with injectable clock",
         "updated_at": "2026-12-01T04:32:22.405790501Z"
-      },
-      {
-        "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
-        "card_number": 42,
-        "column_id": "11beafe1-86a6-47bf-a5b9-ebc89e2f83d7",
-        "completed_at": null,
-        "created_at": "2026-12-01T15:45:11.401009695Z",
-        "description": "Acceptance: book.pdf TOC titles/levels map to the right words; playback stops on the Chapter 2 card; t → 1.1 → Enter lands there. Spec gets a Sections subsection, t key, chapter_pause key, bar updates and the criterion. Real-binary check of book.pdf and sample.md.",
-        "due_date": null,
-        "id": "8e182a55-2fff-4ad8-abf2-3c0782dcb9cc",
-        "labels": [
-          "M6"
-        ],
-        "points": null,
-        "position": 5,
-        "prefix": "RSVP",
-        "priority": "Medium",
-        "sprint_id": null,
-        "sprint_logs": [],
-        "status": "Todo",
-        "title": "Sections acceptance test and spec",
-        "updated_at": "2026-12-01T15:45:11.401009695Z"
       },
       {
         "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
@@ -959,6 +914,51 @@
         "status": "Done",
         "title": "Table of contents overlay (t)",
         "updated_at": "2026-12-01T15:52:13.541515823Z"
+      },
+      {
+        "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
+        "card_number": 42,
+        "column_id": "f19ac126-fdbe-4745-a184-62d86e322fd1",
+        "completed_at": "2026-12-01T15:54:00.828479532Z",
+        "created_at": "2026-12-01T15:45:11.401009695Z",
+        "description": "Acceptance: book.pdf TOC titles/levels map to the right words; playback stops on the Chapter 2 card; t → 1.1 → Enter lands there. Spec gets a Sections subsection, t key, chapter_pause key, bar updates and the criterion. Real-binary check of book.pdf and sample.md.",
+        "due_date": null,
+        "id": "8e182a55-2fff-4ad8-abf2-3c0782dcb9cc",
+        "labels": [
+          "M6"
+        ],
+        "points": null,
+        "position": 40,
+        "prefix": "RSVP",
+        "priority": "Medium",
+        "sprint_id": null,
+        "sprint_logs": [],
+        "status": "Done",
+        "title": "Sections acceptance test and spec",
+        "updated_at": "2026-12-01T15:54:00.828479494Z"
+      },
+      {
+        "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
+        "card_number": 36,
+        "column_id": "f19ac126-fdbe-4745-a184-62d86e322fd1",
+        "completed_at": "2026-12-01T15:54:00.842810954Z",
+        "created_at": "2026-12-01T15:44:58.330235463Z",
+        "description": "Readers of real books get lost: show where they are (section path, chapter n/total, chapter time left), pause at each new chapter, and let them jump via a table of contents. PDFs use their bookmarks; other documents use headings. Plan: ~/.claude/plans/looks-good-so-far-lexical-kitten-*.md",
+        "due_date": null,
+        "id": "cd16eba7-9677-43d5-b56d-c8b5adbee92a",
+        "labels": [
+          "M6",
+          "milestone"
+        ],
+        "points": null,
+        "position": 41,
+        "prefix": "RSVP",
+        "priority": "Medium",
+        "sprint_id": null,
+        "sprint_logs": [],
+        "status": "Done",
+        "title": "M6: Sections and table of contents",
+        "updated_at": "2026-12-01T15:54:00.842810915Z"
       }
     ],
     "columns": [

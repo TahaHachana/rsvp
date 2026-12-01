@@ -79,7 +79,9 @@ pub fn render_bottom(
     );
     // Time left in the chapter, unless that would squeeze the bar below
     // MIN_BAR columns.
-    let stats = match player.chapter_time_left() {
+    // Only with two or more chapters: with one, it would repeat the total.
+    let several = player.chapter().is_some_and(|ch| ch.total > 1);
+    let stats = match player.chapter_time_left().filter(|_| several) {
         Some(chapter) => {
             let full = format!(
                 " {}% · {} wpm · {} in chapter · {} left ",
@@ -336,6 +338,14 @@ mod tests {
         );
         let text = row(&bottom(&p, None, 50));
         assert!(text.ends_with("· 300 wpm · 6s left"), "narrow: {text}");
+    }
+
+    #[test]
+    fn one_chapter_shows_only_the_total() {
+        let p = md_player(&format!("# Only\n\n{}", "word ".repeat(10)), Some("o.md"));
+        let text = row(&bottom(&p, None, 80));
+        assert!(!text.contains("in chapter"), "{text}");
+        assert!(text.ends_with("left"), "{text}");
     }
 
     #[test]

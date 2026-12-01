@@ -149,8 +149,10 @@ pub fn render_toc(
 
 const CARD_HINT: &str = "Space ▸ continue";
 
-/// Draws the chapter card centred in `area`: "Chapter n of total", the
-/// title, and how to continue.
+/// Draws the chapter card centred in `area`: "n of total", the title, and
+/// how to continue. The position doesn't say "Chapter": it counts every
+/// top-level entry, Preface and appendices included, so "Chapter 3" could
+/// sit above a title saying "Chapter 1".
 pub fn render_card(
     number: usize,
     total: usize,
@@ -168,7 +170,7 @@ pub fn render_card(
         .fg(theme.accent)
         .add_modifier(Modifier::BOLD);
     let rows = [
-        (format!("Chapter {number} of {total}"), dim),
+        (format!("{number} of {total}"), dim),
         (String::new(), dim),
         (title.to_owned(), title_style),
         (String::new(), dim),
@@ -215,7 +217,7 @@ mod tests {
             .map(String::as_str)
             .filter(|r| !r.is_empty())
             .collect();
-        assert_eq!(text, ["Chapter 3 of 12", "Ownership", "Space ▸ continue"]);
+        assert_eq!(text, ["3 of 12", "Ownership", "Space ▸ continue"]);
         // Title in the middle row, accent and bold.
         let area = Rect::new(0, 0, 80, 22);
         let mut buf = Buffer::empty(area);

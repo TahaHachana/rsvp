@@ -70,7 +70,8 @@ pub enum View<'a> {
         units: &'a [Unit],
         current: usize,
     },
-    /// Paused at the start of a new chapter.
+    /// Paused at the start of a new chapter: its position among the
+    /// chapters and its title.
     ChapterCard {
         number: usize,
         total: usize,
