@@ -9,7 +9,7 @@ readme = "README.md"
 keywords = ["rsvp", "speed-reading", "reader", "tui", "markdown"]
 categories = ["command-line-utilities", "text-processing"]
 # Repo tooling, not part of the crate.
-exclude = [".mcp.json", "boards.json"]
+exclude = [".mcp.json", "boards.json", ".github", ".gitattributes"]
 
 [dependencies]
 anyhow = "1.0.105"

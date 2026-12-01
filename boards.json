@@ -2,7 +2,7 @@
   "version": 18,
   "metadata": {
     "instance_id": "1a84e620-4c2b-4972-a2c7-6f33852a3bd8",
-    "saved_at": "2026-12-01T15:54:00.842908759Z",
+    "saved_at": "2026-12-01T16:14:28.904143169Z",
     "writer_version": "0.13.1",
     "writer_commit": "31c784413e00e53dcedce69f3b1d89e34d6db22d"
   },
@@ -51,6 +51,50 @@
         "status": "Done",
         "title": "Scaffold crate and module layout",
         "updated_at": "2026-11-30T19:55:51.733884779Z"
+      },
+      {
+        "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
+        "card_number": 43,
+        "column_id": "4b466377-7407-4627-a464-6ff83657f01b",
+        "completed_at": null,
+        "created_at": "2026-12-01T16:14:28.894748792Z",
+        "description": ".github/workflows/ci.yml on pushes to any branch (and PRs from forks): lint (fmt, clippy with and without pdf) on Linux; tests with and without pdf on Linux and macOS; Windows without pdf; package job that tests the unpacked crate. rust-cache for MuPDF. Fix any platform assumptions in tests the first runs expose.",
+        "due_date": null,
+        "id": "e943e805-1f98-4805-82d9-2d3080efd6c6",
+        "labels": [
+          "infra"
+        ],
+        "points": null,
+        "position": 0,
+        "prefix": "RSVP",
+        "priority": "Medium",
+        "sprint_id": null,
+        "sprint_logs": [],
+        "status": "Todo",
+        "title": "CI on GitHub Actions",
+        "updated_at": "2026-12-01T16:14:28.894748792Z"
+      },
+      {
+        "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
+        "card_number": 44,
+        "column_id": "11beafe1-86a6-47bf-a5b9-ebc89e2f83d7",
+        "completed_at": null,
+        "created_at": "2026-12-01T16:14:28.903882489Z",
+        "description": "Pitch and a screen sample, install (C toolchain, --no-default-features, Windows note), quick start, grouped keys, reading books and PDFs, code/tables/math policies, configuration with the full commented config, themes, saved positions, license. Every flag, key and config key checked against the code.",
+        "due_date": null,
+        "id": "680e82b9-5462-4af3-b06b-9f54e5c1dedf",
+        "labels": [
+          "docs"
+        ],
+        "points": null,
+        "position": 0,
+        "prefix": "RSVP",
+        "priority": "Medium",
+        "sprint_id": null,
+        "sprint_logs": [],
+        "status": "Todo",
+        "title": "README as the user guide",
+        "updated_at": "2026-12-01T16:14:28.903882489Z"
       },
       {
         "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
@@ -1255,11 +1299,21 @@
         "color": "#12a594",
         "description": "Sections and table of contents",
         "name": "M6"
+      },
+      {
+        "color": "#0090ff",
+        "description": "CI, packaging and repo tooling",
+        "name": "infra"
+      },
+      {
+        "color": "#978365",
+        "description": "User-facing documentation",
+        "name": "docs"
       }
     ],
     "prefixes": [
       {
-        "card_counter": 42,
+        "card_counter": 44,
         "name": "rsvp",
         "sprint_counter": 0
       }

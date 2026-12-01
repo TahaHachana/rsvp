@@ -1,0 +1,4 @@
+# Check text out with LF everywhere, so tests and snapshots match on Windows.
+* text=auto eol=lf
+# Fixtures are compared byte for byte (content hashes, PDF structure).
+tests/fixtures/** -text
