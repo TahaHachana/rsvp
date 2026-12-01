@@ -5,6 +5,11 @@ edition = "2021"
 description = "Speed-read text, Markdown and PDF in the terminal, one word at a time"
 license = "MIT"
 repository = "https://github.com/TahaHachana/rsvp"
+readme = "README.md"
+keywords = ["rsvp", "speed-reading", "reader", "tui", "markdown"]
+categories = ["command-line-utilities", "text-processing"]
+# Repo tooling, not part of the crate.
+exclude = [".mcp.json", "boards.json"]
 
 [dependencies]
 anyhow = "1.0.105"
