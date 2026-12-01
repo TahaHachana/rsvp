@@ -120,9 +120,9 @@ PDFs have no semantic structure, so the parser works from text spans with font a
 
 1. **Code:** consecutive lines whose spans all use a monospace font (name matches `mono`, `courier`, `consolas`, `menlo`, `code`, or the font's fixed-pitch flag) become one `Block::Code`. Keep the original line breaks and leading spaces, rebuilt from x offsets divided by the character width.
 2. **Headings:** lines whose font size is clearly above the body size (the most common size) become `Heading`. Level comes from size rank.
-3. **Paragraphs:** a vertical gap larger than 1.5 × line height means a paragraph break.
+3. **Paragraphs:** a vertical gap larger than 1.5 × line height means a paragraph break. Line height is the document's typical baseline-to-baseline distance (the lower median of the gaps between lines on a page), so double-spaced text still reads as paragraphs. A change of font size (over 1 pt) or between monospace and proportional text also breaks. At a page break, or when text jumps back up (a new column), the paragraph continues unless its last line ended a sentence.
 4. **Noise:** drop running headers, footers and page numbers (text repeated at the same position on most pages, or a lone number near the page edge).
-5. **Hyphenation:** join a word split by a hyphen at the end of a line.
+5. **Hyphenation:** join a word split by a hyphen at the end of a line when the hyphen follows a letter and the next line starts in lowercase (`compre-` + `hension`). Before a capital (`Franco-` + `Prussian`) the hyphen is kept.
 6. **Tables:** not detected in v1. They come through as words.
 
 `--no-detect` turns off steps 1 and 2 when the heuristics get it wrong. A PDF with no extractable text exits with a clear error that mentions OCR is unsupported.

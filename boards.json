@@ -2,7 +2,7 @@
   "version": 18,
   "metadata": {
     "instance_id": "1a84e620-4c2b-4972-a2c7-6f33852a3bd8",
-    "saved_at": "2026-12-01T13:08:38.150060060Z",
+    "saved_at": "2026-12-01T13:24:26.178162851Z",
     "writer_version": "0.13.1",
     "writer_commit": "31c784413e00e53dcedce69f3b1d89e34d6db22d"
   },
@@ -698,8 +698,8 @@
       {
         "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
         "card_number": 31,
-        "column_id": "11beafe1-86a6-47bf-a5b9-ebc89e2f83d7",
-        "completed_at": null,
+        "column_id": "f19ac126-fdbe-4745-a184-62d86e322fd1",
+        "completed_at": "2026-12-01T13:24:26.177962792Z",
         "created_at": "2026-11-30T19:52:57.321445399Z",
         "description": "parse/pdf.rs behind the `pdf` feature. Text spans with font and position; paragraph break on vertical gap > 1.5 × line height; join words hyphenated across lines. Clear error (mentioning OCR is unsupported) when there is no extractable text.",
         "due_date": null,
@@ -708,14 +708,14 @@
           "M5"
         ],
         "points": null,
-        "position": 30,
+        "position": 29,
         "prefix": "RSVP",
         "priority": "Medium",
         "sprint_id": null,
         "sprint_logs": [],
-        "status": "Todo",
+        "status": "Done",
         "title": "PDF span extraction, paragraphs and hyphenation",
-        "updated_at": "2026-11-30T19:52:57.321445399Z"
+        "updated_at": "2026-12-01T13:24:26.177962677Z"
       },
       {
         "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",

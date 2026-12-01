@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Writes tests/fixtures/sample.pdf, the PDF parser's test fixture.
+"""Writes the PDF parser's test fixtures: sample.pdf and blank.pdf.
 
 Run from the repo root: python3 tests/fixtures/make_sample_pdf.py
 
@@ -8,12 +8,13 @@ Helvetica-Bold for headings, Courier for code), so nothing is embedded
 and the output is byte-for-byte reproducible. Each page has a running
 header and a page number, to exercise noise removal; page 1 has a word
 hyphenated across lines and a code block indented by x offset, the way
-real PDF generators lay out code.
+real PDF generators lay out code. blank.pdf has a drawing and no text,
+like a scanned page, for the "needs OCR" error.
 """
 
 import pathlib
 
-OUT = pathlib.Path(__file__).with_name("sample.pdf")
+HERE = pathlib.Path(__file__).parent
 
 FONTS = {"F1": "Times-Roman", "F2": "Helvetica-Bold", "F3": "Courier"}
 
@@ -74,7 +75,11 @@ PAGE_2 = page(2, [
 ])
 
 
-def build():
+# A filled rectangle and nothing else.
+BLANK = "0.8 0.8 0.8 rg 100 300 400 300 re f"
+
+
+def build(contents):
     objects = []
 
     def add(body):
@@ -83,9 +88,10 @@ def build():
 
     font_ids = {name: add(f"<< /Type /Font /Subtype /Type1 /BaseFont /{base} >>") for name, base in FONTS.items()}
     resources = "<< /Font << " + " ".join(f"/{n} {i} 0 R" for n, i in font_ids.items()) + " >> >>"
-    pages_id = len(objects) + 1 + 2 * 2  # pages object comes after the page and content objects
+    # The pages object comes after each page's content and page objects.
+    pages_id = len(objects) + 1 + 2 * len(contents)
     page_ids = []
-    for content in (PAGE_1, PAGE_2):
+    for content in contents:
         data = content.encode("latin-1")
         content_id = add(f"<< /Length {len(data)} >>\nstream\n{content}\nendstream")
         page_ids.append(add(
@@ -110,5 +116,7 @@ def build():
 
 
 if __name__ == "__main__":
-    OUT.write_bytes(build())
-    print(f"wrote {OUT} ({OUT.stat().st_size} bytes)")
+    for name, contents in [("sample.pdf", [PAGE_1, PAGE_2]), ("blank.pdf", [BLANK])]:
+        out = HERE / name
+        out.write_bytes(build(contents))
+        print(f"wrote {out} ({out.stat().st_size} bytes)")

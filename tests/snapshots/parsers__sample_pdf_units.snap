@@ -1,0 +1,105 @@
+---
+source: tests/parsers.rs
+expression: "common::dump(&doc.units)"
+---
+word "RSVP" orp=1
+word "Sample" orp=2
+word "Book" orp=1
+break Paragraph
+word "1" orp=0
+break Paragraph
+word "Getting" orp=2
+word "Started" orp=2
+break Paragraph
+word "Rapid" orp=1
+word "serial" orp=2
+word "visual" orp=2
+word "presentation" orp=3
+word "shows" orp=1
+word "one" orp=1
+word "word" orp=1
+word "at" orp=1
+word "a" orp=0
+word "time" orp=1
+word "in" orp=1
+word "the" orp=1
+word "same" orp=1
+word "place," orp=1 Comma
+word "so" orp=1
+word "the" orp=1
+word "eyes" orp=1
+word "never" orp=1
+word "move." orp=1 Sentence
+word "This" orp=1
+word "makes" orp=1
+word "reading" orp=2
+word "faster" orp=2
+word "for" orp=1
+word "many" orp=1
+word "people," orp=2 Comma
+word "though" orp=2
+word "comprehension" orp=3
+word "needs" orp=1
+word "pauses" orp=2
+word "at" orp=1
+word "the" orp=1
+word "right" orp=1
+word "moments." orp=2 Sentence
+break Paragraph
+word "A" orp=0
+word "small" orp=1
+word "program" orp=2
+word "shows" orp=1
+word "the" orp=1
+word "idea:" orp=1 Clause
+break Paragraph
+word "fn" orp=1
+word "main()" orp=1
+word "{" orp=0
+word "for" orp=1
+word "word" orp=1
+word "in" orp=1
+word "text.split_whitespace()" orp=5
+word "{" orp=0
+word "show(word);" orp=2 Clause
+word "}" orp=0
+word "}" orp=0
+break Paragraph
+word "Each" orp=1
+word "word" orp=1
+word "stays" orp=1
+word "on" orp=1
+word "screen" orp=2
+word "for" orp=1
+word "a" orp=0
+word "moment," orp=2 Comma
+word "then" orp=1
+word "the" orp=1
+word "next" orp=1
+word "one" orp=1
+word "replaces" orp=2
+word "it." orp=1 Sentence
+break Paragraph
+word "RSVP" orp=1
+word "Sample" orp=2
+word "Book" orp=1
+break Paragraph
+word "2" orp=0
+break Paragraph
+word "Timing" orp=2
+break Paragraph
+word "Longer" orp=2
+word "words" orp=1
+word "and" orp=1
+word "punctuation" orp=3
+word "get" orp=1
+word "extra" orp=1
+word "time." orp=1 Sentence
+word "A" orp=0
+word "full" orp=1
+word "stop" orp=1
+word "pauses" orp=2
+word "longer" orp=2
+word "than" orp=1
+word "a" orp=0
+word "comma." orp=1 Sentence
