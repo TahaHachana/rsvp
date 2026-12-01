@@ -169,6 +169,7 @@ The player is a state machine driven by a monotonic clock, separate from renderi
 - Resuming replays the current unit with its full time and restarts the speed ramp.
 - WPM is clamped to 50–2000. A WPM change applies from the next unit; the one on screen keeps its deadline.
 - At the end, the last unit stays on screen and `Space` does nothing.
+- When playback crosses into a new chapter by itself, it stops on a card (`Chapter 3 of 12`, the title, `Space ▸ continue`); `Space` continues into the chapter. Opening a document, seeking and jumping never show the card, and a seek clears it. `chapter_pause = false` turns this off. The bottom bar's state reads `chapter` meanwhile.
 - The player reads no clock: every time-dependent call takes `now`, so tests drive it with exact instants.
 
 ### Timing
@@ -269,6 +270,7 @@ wpm = 300
 ramp_words = 5
 split_long_words = false
 block_cue = true
+chapter_pause = true   # stop on a card at each new chapter
 
 [timing]
 short_word = 0.9       # length factor, 1–3 letters

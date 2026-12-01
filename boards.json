@@ -2,7 +2,7 @@
   "version": 18,
   "metadata": {
     "instance_id": "1a84e620-4c2b-4972-a2c7-6f33852a3bd8",
-    "saved_at": "2026-12-01T15:49:08.577417996Z",
+    "saved_at": "2026-12-01T15:50:54.006933572Z",
     "writer_version": "0.13.1",
     "writer_commit": "31c784413e00e53dcedce69f3b1d89e34d6db22d"
   },
@@ -140,28 +140,6 @@
         "status": "Done",
         "title": "Plain-text parser and stdin input",
         "updated_at": "2026-12-01T04:28:41.928220149Z"
-      },
-      {
-        "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
-        "card_number": 40,
-        "column_id": "11beafe1-86a6-47bf-a5b9-ebc89e2f83d7",
-        "completed_at": null,
-        "created_at": "2026-12-01T15:45:11.378947826Z",
-        "description": "Natural playback into a chapter start pauses on a card: \"Chapter 2 of 12 · title · Space ▸ continue\". Seeks and jumps never show it. State label \"chapter\". Config chapter_pause (default true).",
-        "due_date": null,
-        "id": "9f125e6d-1a57-4cde-818a-5128d2062829",
-        "labels": [
-          "M6"
-        ],
-        "points": null,
-        "position": 3,
-        "prefix": "RSVP",
-        "priority": "Medium",
-        "sprint_id": null,
-        "sprint_logs": [],
-        "status": "Todo",
-        "title": "Chapter pause card and chapter_pause config",
-        "updated_at": "2026-12-01T15:45:11.378947826Z"
       },
       {
         "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
@@ -959,6 +937,28 @@
         "status": "Done",
         "title": "Section-aware bars and chapter time left",
         "updated_at": "2026-12-01T15:49:08.577315524Z"
+      },
+      {
+        "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
+        "card_number": 40,
+        "column_id": "f19ac126-fdbe-4745-a184-62d86e322fd1",
+        "completed_at": "2026-12-01T15:50:54.006818322Z",
+        "created_at": "2026-12-01T15:45:11.378947826Z",
+        "description": "Natural playback into a chapter start pauses on a card: \"Chapter 2 of 12 · title · Space ▸ continue\". Seeks and jumps never show it. State label \"chapter\". Config chapter_pause (default true).",
+        "due_date": null,
+        "id": "9f125e6d-1a57-4cde-818a-5128d2062829",
+        "labels": [
+          "M6"
+        ],
+        "points": null,
+        "position": 38,
+        "prefix": "RSVP",
+        "priority": "Medium",
+        "sprint_id": null,
+        "sprint_logs": [],
+        "status": "Done",
+        "title": "Chapter pause card and chapter_pause config",
+        "updated_at": "2026-12-01T15:50:54.006818268Z"
       }
     ],
     "columns": [

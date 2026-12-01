@@ -141,10 +141,12 @@ pub fn render_bottom(
     );
 }
 
-/// `▶` playing, `‖` paused, the block kind in an open block, `peek`, `end`.
+/// `▶` playing, `‖` paused (`chapter` on a chapter card), the block kind
+/// in an open block, `peek`, `end`.
 fn state_label(player: &Player) -> String {
     match player.state() {
         State::Playing => "▶".to_owned(),
+        State::Paused if player.on_chapter_card() => "chapter".to_owned(),
         State::Paused => "‖".to_owned(),
         State::InBlock => match player.current() {
             Some(Unit::Block(block)) => kind_name(block.kind()).to_owned(),
@@ -334,6 +336,19 @@ mod tests {
         );
         let text = row(&bottom(&p, None, 50));
         assert!(text.ends_with("· 300 wpm · 6s left"), "narrow: {text}");
+    }
+
+    #[test]
+    fn state_label_on_a_chapter_card() {
+        let mut p = two_chapters();
+        let mut now = Instant::now();
+        p.play(now);
+        while p.state() == State::Playing {
+            now = p.next_deadline().unwrap();
+            p.tick(now);
+        }
+        assert!(p.on_chapter_card());
+        assert_eq!(state_label(&p), "chapter");
     }
 
     #[test]

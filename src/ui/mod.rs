@@ -5,6 +5,7 @@ pub mod help;
 pub mod panel;
 pub mod peek;
 pub mod reader;
+pub mod toc;
 
 use ratatui::layout::{Alignment, Rect};
 use std::time::{Duration, Instant};
@@ -154,6 +155,13 @@ pub fn render(frame: &mut Frame, player: &Player, ui: &mut UiState, theme: &Them
         }
         View::Peek { units, current } => {
             peek::render(units, current, body, frame.buffer_mut(), theme);
+        }
+        View::ChapterCard {
+            number,
+            total,
+            title,
+        } => {
+            toc::render_card(number, total, title, body, frame.buffer_mut(), theme);
         }
         view => {
             ui.panel.close();

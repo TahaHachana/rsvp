@@ -176,6 +176,7 @@ fn main() -> anyhow::Result<()> {
     // WPM: the flag, else where you left off, else the config.
     let wpm = cli.wpm.or(resume.map(|r| r.wpm)).unwrap_or(config.wpm);
     let mut player = Player::new(doc, config.timing(), blocks, wpm);
+    player.set_chapter_pause(config.chapter_pause);
     let now = std::time::Instant::now();
     let mut message = None;
     if let Some(percent) = cli.from {

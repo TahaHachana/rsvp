@@ -70,6 +70,12 @@ pub enum View<'a> {
         units: &'a [Unit],
         current: usize,
     },
+    /// Paused at the start of a new chapter.
+    ChapterCard {
+        number: usize,
+        total: usize,
+        title: &'a str,
+    },
 }
 
 /// What a seek moves by.
@@ -108,6 +114,12 @@ pub struct Player {
     /// `remaining[i]`: display time of units `i..` at full speed, in base
     /// intervals. Blocks count as zero.
     remaining: Vec<f64>,
+    /// Pause at each new chapter (config `chapter_pause`).
+    chapter_pause: bool,
+    /// Unit indices where chapters start.
+    chapter_starts: Vec<usize>,
+    /// Paused on a chapter's card, before entering its first unit.
+    on_card: bool,
 }
 
 impl Player {
@@ -117,6 +129,11 @@ impl Player {
         let first = next_shown(&doc.units, 0);
         let quote_depths = quote_depths(&doc.units);
         let remaining = remaining_factors(&doc.units, &timing);
+        let chapter_starts = doc
+            .chapter_indices()
+            .into_iter()
+            .map(|i| doc.toc[i].unit)
+            .collect();
         Self {
             pos: first.unwrap_or(0),
             phase: Phase::Unit,
@@ -136,6 +153,9 @@ impl Player {
             peek_return: None,
             held: false,
             remaining,
+            chapter_pause: true,
+            chapter_starts,
+            on_card: false,
         }
     }
 
@@ -174,6 +194,15 @@ impl Player {
         let Some(unit) = self.current() else {
             return View::Nothing;
         };
+        if self.on_card && self.state == State::Paused {
+            if let Some(ch) = self.chapter() {
+                return View::ChapterCard {
+                    number: ch.number,
+                    total: ch.total,
+                    title: &ch.section.title,
+                };
+            }
+        }
         if self.state == State::Peek {
             let range = self.paragraph_range();
             return View::Peek {
@@ -202,6 +231,7 @@ impl Player {
         if self.state != State::Paused {
             return;
         }
+        self.on_card = false;
         self.state = State::Playing;
         self.ramp_k = 0;
         match self.phase {
@@ -308,6 +338,7 @@ impl Player {
             return;
         };
         let playing = self.state == State::Playing;
+        self.on_card = false;
         self.pos = target;
         self.phase = Phase::Unit;
         self.deadline = None;
@@ -405,6 +436,16 @@ impl Player {
         timing::base(self.wpm).mul_f64(factor)
     }
 
+    /// Turns the pause at each new chapter on or off.
+    pub fn set_chapter_pause(&mut self, on: bool) {
+        self.chapter_pause = on;
+    }
+
+    /// Whether playback is stopped on a chapter's card.
+    pub fn on_chapter_card(&self) -> bool {
+        self.on_card && self.state == State::Paused
+    }
+
     /// Estimated reading time from the current unit to the end of its
     /// chapter, like [`Player::time_left`]. `None` outside any chapter.
     pub fn chapter_time_left(&self) -> Option<Duration> {
@@ -498,10 +539,23 @@ impl Player {
     }
 
     /// Moves to the next shown unit and starts it, or finishes.
+    /// Crossing into a new chapter stops on its card instead, if chapter
+    /// pauses are on.
     fn advance(&mut self, start: Instant) {
         match next_shown(&self.doc.units, self.pos + 1) {
             Some(next) => {
+                let crossed = self
+                    .chapter_starts
+                    .iter()
+                    .any(|&s| self.pos < s && s <= next);
                 self.pos = next;
+                if self.chapter_pause && crossed {
+                    self.state = State::Paused;
+                    self.phase = Phase::Unit;
+                    self.deadline = None;
+                    self.on_card = true;
+                    return;
+                }
                 self.state = State::Playing;
                 self.enter(start);
             }
@@ -1440,6 +1494,100 @@ mod tests {
         assert_eq!(p.chapter_time_left(), Some(ms(200)));
         // No chapters at all.
         assert_eq!(player(vec![word("aaaa")]).chapter_time_left(), None);
+    }
+
+    /// "# Pre" one word, "# One" one word, "## Sub" one word, "# Two" one word.
+    fn chaptered() -> Player {
+        let units = crate::parse::markdown::units(
+            "# Pre\n\naaaa\n\n# One\n\nbbbb\n\n## Sub\n\ncccc\n\n# Two\n\ndddd",
+            &crate::normalize::NormalizeOptions::default(),
+        );
+        let doc = Document::new(units, SourceMeta::new(None, Format::Markdown, b""));
+        Player::new(doc, Timing::default(), BlockSettings::default(), 300)
+    }
+
+    /// Plays until the state is `state`, returning the time.
+    fn play_until(p: &mut Player, now: Instant, state: State) -> Instant {
+        run_until(p, now, state, 50)
+    }
+
+    #[test]
+    fn playback_stops_on_a_card_at_each_new_chapter() {
+        let t0 = Instant::now();
+        let mut p = chaptered();
+        p.play(t0);
+        assert!(!p.on_chapter_card(), "no card for where reading starts");
+        let t1 = play_until(&mut p, t0, State::Paused);
+        assert!(p.on_chapter_card());
+        assert_eq!(
+            p.view(),
+            View::ChapterCard {
+                number: 2,
+                total: 3,
+                title: "One"
+            }
+        );
+        assert_eq!(p.next_deadline(), None);
+        assert!(matches!(p.current(), Some(Unit::Heading { text, .. }) if text == "One"));
+
+        // Space continues into the chapter's heading.
+        p.toggle(t1);
+        assert!(!p.on_chapter_card());
+        assert_eq!(p.state(), State::Playing);
+        assert!(matches!(p.view(), View::Unit(Unit::Heading { .. })));
+
+        // A sub-section is not a chapter: no card until "Two".
+        let t2 = play_until(&mut p, t1, State::Paused);
+        assert!(p.on_chapter_card());
+        assert!(matches!(
+            p.view(),
+            View::ChapterCard {
+                number: 3,
+                title: "Two",
+                ..
+            }
+        ));
+        p.toggle(t2);
+        play_until(&mut p, t2, State::Finished);
+    }
+
+    #[test]
+    fn seeking_never_shows_a_card() {
+        let t0 = Instant::now();
+        let mut p = chaptered();
+        p.play(t0);
+        p.seek(Seek::Heading, true, t0);
+        assert!(!p.on_chapter_card());
+        assert_eq!(p.state(), State::Playing);
+        // A card in view is cleared by a seek.
+        let mut p = chaptered();
+        p.play(t0);
+        play_until(&mut p, t0, State::Paused);
+        p.seek(Seek::Word, true, t0);
+        assert!(!p.on_chapter_card());
+        assert!(matches!(p.view(), View::Unit(_)));
+    }
+
+    #[test]
+    fn chapter_pause_can_be_turned_off() {
+        let t0 = Instant::now();
+        let mut p = chaptered();
+        p.set_chapter_pause(false);
+        p.play(t0);
+        play_until(&mut p, t0, State::Paused);
+        assert_eq!(p.state(), State::Finished, "played straight through");
+    }
+
+    #[test]
+    fn peek_from_a_card_returns_to_it() {
+        let t0 = Instant::now();
+        let mut p = chaptered();
+        p.play(t0);
+        play_until(&mut p, t0, State::Paused);
+        p.peek();
+        assert!(matches!(p.view(), View::Peek { .. }));
+        p.unpeek(t0);
+        assert!(p.on_chapter_card());
     }
 
     #[test]

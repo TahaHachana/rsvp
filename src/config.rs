@@ -24,6 +24,8 @@ pub struct Config {
     pub ramp_words: usize,
     pub split_long_words: bool,
     pub block_cue: bool,
+    /// Pause at the start of each new chapter.
+    pub chapter_pause: bool,
     pub timing: Timing,
     pub blocks: BlockSettings,
     pub theme: ThemeConfig,
@@ -36,6 +38,7 @@ impl Default for Config {
             ramp_words: Timing::default().ramp_words,
             split_long_words: false,
             block_cue: true,
+            chapter_pause: true,
             timing: Timing::default(),
             blocks: BlockSettings::default(),
             theme: ThemeConfig::default(),
@@ -314,6 +317,16 @@ accent = "red"
         assert_eq!(theme.dim, Color::White, "config colours still apply");
         assert_eq!(Config::default().theme(None), Theme::default());
         assert!(error("[theme]\nname = \"neon\"").starts_with("theme.name: unknown theme \"neon\""));
+    }
+
+    #[test]
+    fn chapter_pause_defaults_on_and_can_be_turned_off() {
+        assert!(Config::default().chapter_pause);
+        assert!(
+            !Config::parse("chapter_pause = false")
+                .unwrap()
+                .chapter_pause
+        );
     }
 
     fn error(text: &str) -> String {
