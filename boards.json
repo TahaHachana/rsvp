@@ -2,7 +2,7 @@
   "version": 18,
   "metadata": {
     "instance_id": "e04220e0-ed0e-4ddf-9907-adb196a6e54e",
-    "saved_at": "2026-12-01T06:28:43.272145683Z",
+    "saved_at": "2026-12-01T06:30:27.287692089Z",
     "writer_version": "0.13.1",
     "writer_commit": "31c784413e00e53dcedce69f3b1d89e34d6db22d"
   },
@@ -365,8 +365,8 @@
       {
         "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
         "card_number": 16,
-        "column_id": "11beafe1-86a6-47bf-a5b9-ebc89e2f83d7",
-        "completed_at": null,
+        "column_id": "f19ac126-fdbe-4745-a184-62d86e322fd1",
+        "completed_at": "2026-12-01T06:30:27.287605363Z",
         "created_at": "2026-11-30T19:52:26.932673950Z",
         "description": "`b` cycles the current block type's policy for the session. `e` expands the most recently skipped block until the next block is reached. --code/--tables/--math/--images flags.",
         "due_date": null,
@@ -375,14 +375,14 @@
           "M2"
         ],
         "points": null,
-        "position": 15,
+        "position": 14,
         "prefix": "RSVP",
         "priority": "Medium",
         "sprint_id": null,
         "sprint_logs": [],
-        "status": "Todo",
+        "status": "Done",
         "title": "Policy switching: b, e and CLI flags",
-        "updated_at": "2026-11-30T19:52:26.932673950Z"
+        "updated_at": "2026-12-01T06:30:27.287605327Z"
       },
       {
         "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",

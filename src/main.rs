@@ -6,8 +6,8 @@ use std::path::PathBuf;
 use anyhow::{bail, Context};
 use clap::{Parser, ValueEnum};
 
-use rsvp::blocks::BlockSettings;
-use rsvp::model::Format;
+use rsvp::blocks::{BlockSettings, Policy};
+use rsvp::model::{BlockKind, Format};
 use rsvp::normalize::NormalizeOptions;
 use rsvp::parse::{self, Input};
 use rsvp::player::Player;
@@ -28,6 +28,64 @@ struct Cli {
     /// Input format. Defaults to the file extension.
     #[arg(long, value_enum)]
     format: Option<CliFormat>,
+
+    /// How to show code blocks [default: pause].
+    #[arg(long, value_enum, value_name = "POLICY")]
+    code: Option<CliPolicy>,
+
+    /// How to show tables [default: pause].
+    #[arg(long, value_enum, value_name = "POLICY")]
+    tables: Option<CliPolicy>,
+
+    /// How to show display math [default: pause].
+    #[arg(long, value_enum, value_name = "POLICY")]
+    math: Option<CliPolicy>,
+
+    /// How to show images [default: skip].
+    #[arg(long, value_enum, value_name = "POLICY")]
+    images: Option<CliPolicy>,
+}
+
+/// Block policy names on the command line (spec › Block handling).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+enum CliPolicy {
+    /// Stop and show the block until Space.
+    Pause,
+    /// Show the block, then move on by itself.
+    Timed,
+    /// Play the block one line at a time.
+    Lines,
+    /// Show a short placeholder; `e` expands it.
+    Skip,
+}
+
+impl From<CliPolicy> for Policy {
+    fn from(p: CliPolicy) -> Self {
+        match p {
+            CliPolicy::Pause => Policy::Pause,
+            CliPolicy::Timed => Policy::Timed,
+            CliPolicy::Lines => Policy::Lines,
+            CliPolicy::Skip => Policy::Skip,
+        }
+    }
+}
+
+impl Cli {
+    /// Block settings: defaults, overridden by any policy flags.
+    fn block_settings(&self) -> BlockSettings {
+        let mut blocks = BlockSettings::default();
+        for (kind, flag) in [
+            (BlockKind::Code, self.code),
+            (BlockKind::Table, self.tables),
+            (BlockKind::Math, self.math),
+            (BlockKind::Image, self.images),
+        ] {
+            if let Some(policy) = flag {
+                blocks.set_policy(kind, policy.into());
+            }
+        }
+        blocks
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
@@ -60,6 +118,7 @@ fn resolve_input(file: Option<PathBuf>, stdin_is_terminal: bool) -> anyhow::Resu
 
 fn main() -> anyhow::Result<()> {
     let cli = Cli::parse();
+    let blocks = cli.block_settings();
     let input = resolve_input(cli.file, std::io::stdin().is_terminal())?;
     let doc = parse::load(
         &input,
@@ -70,7 +129,7 @@ fn main() -> anyhow::Result<()> {
         Input::File(path) => format!("could not open {}", path.display()),
         Input::Stdin => "could not read stdin".to_owned(),
     })?;
-    let mut player = Player::new(doc, Timing::default(), BlockSettings::default(), cli.wpm);
+    let mut player = Player::new(doc, Timing::default(), blocks, cli.wpm);
 
     // `init` also installs a panic hook that restores the terminal first.
     let mut terminal = ratatui::try_init().context("could not set up the terminal")?;
@@ -95,6 +154,24 @@ mod tests {
         assert_eq!((cli.file, cli.wpm, cli.format), (None, 300, None));
 
         assert!(Cli::try_parse_from(["rsvp", "--format", "epub"]).is_err());
+    }
+
+    #[test]
+    fn policy_flags_override_defaults() {
+        let cli =
+            Cli::try_parse_from(["rsvp", "a.md", "--code", "lines", "--images", "pause"]).unwrap();
+        let blocks = cli.block_settings();
+        assert_eq!(blocks.code, Policy::Lines);
+        assert_eq!(blocks.image, Policy::Pause);
+        assert_eq!(blocks.table, Policy::Pause, "default kept");
+        assert_eq!(blocks.math, Policy::Pause, "default kept");
+
+        let cli =
+            Cli::try_parse_from(["rsvp", "a.md", "--tables", "skip", "--math", "timed"]).unwrap();
+        let blocks = cli.block_settings();
+        assert_eq!((blocks.table, blocks.math), (Policy::Skip, Policy::Timed));
+
+        assert!(Cli::try_parse_from(["rsvp", "--code", "wrap"]).is_err());
     }
 
     #[test]

@@ -6,7 +6,9 @@ pub mod panel;
 pub mod reader;
 
 use ratatui::layout::{Alignment, Rect};
-use ratatui::style::Color;
+use std::time::{Duration, Instant};
+
+use ratatui::style::{Color, Style};
 use ratatui::widgets::{Paragraph, Wrap};
 use ratatui::Frame;
 
@@ -39,10 +41,38 @@ impl Default for Theme {
     }
 }
 
-/// View state that is not playback: panel scroll and prepared lines.
+/// How long a status message stays on screen.
+pub const FLASH: Duration = Duration::from_millis(1500);
+
+/// View state that is not playback: panel scroll and prepared lines, and a
+/// short status message.
 #[derive(Debug, Default)]
 pub struct UiState {
     pub panel: panel::PanelState,
+    flash: Option<(String, Instant)>,
+}
+
+impl UiState {
+    /// Shows `message` on the bottom row for [`FLASH`].
+    pub fn flash(&mut self, message: impl Into<String>, now: Instant) {
+        self.flash = Some((message.into(), now + FLASH));
+    }
+
+    /// The status message, if it has not expired at `now`.
+    pub fn message(&self, now: Instant) -> Option<&str> {
+        self.flash
+            .as_ref()
+            .filter(|(_, until)| now < *until)
+            .map(|(m, _)| m.as_str())
+    }
+
+    /// When the screen must next be redrawn for the message to disappear.
+    pub fn next_deadline(&self, now: Instant) -> Option<Instant> {
+        self.flash
+            .as_ref()
+            .map(|(_, until)| *until)
+            .filter(|t| *t > now)
+    }
 }
 
 /// Draws the whole screen for the player's current state.
@@ -62,6 +92,17 @@ pub fn render(frame: &mut Frame, player: &Player, ui: &mut UiState, theme: &Them
             let reader = reader::Reader::new(view, theme).quote(player.quote_depth());
             frame.render_widget(reader, area);
         }
+    }
+    if let Some(message) = ui.message(Instant::now()) {
+        let row = Rect {
+            y: area.bottom() - 1,
+            height: 1,
+            ..area
+        };
+        let text = Paragraph::new(message.to_owned())
+            .alignment(Alignment::Center)
+            .style(Style::default().fg(theme.dim));
+        frame.render_widget(text, row);
     }
 }
 
@@ -195,6 +236,24 @@ mod tests {
         assert_eq!(buf[(1, 12)].symbol(), "▌");
         assert_eq!(buf[(3, 12)].symbol(), "▌");
         assert!(screen(&t).contains("Deep"));
+    }
+
+    #[test]
+    fn flash_message_shows_on_the_bottom_row_until_it_expires() {
+        let p = player("Hello");
+        let mut ui = UiState::default();
+        let now = Instant::now();
+        ui.flash("code: timed", now);
+        assert_eq!(ui.message(now), Some("code: timed"));
+        assert_eq!(ui.next_deadline(now), Some(now + FLASH));
+        assert_eq!(ui.message(now + FLASH), None);
+        assert_eq!(ui.next_deadline(now + FLASH), None);
+
+        let mut t = Terminal::new(TestBackend::new(80, 24)).unwrap();
+        t.draw(|f| render(f, &p, &mut ui, &Theme::default()))
+            .unwrap();
+        let last = screen(&t).lines().last().unwrap().trim().to_owned();
+        assert_eq!(last, "code: timed");
     }
 
     #[test]

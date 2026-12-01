@@ -210,6 +210,24 @@ impl Player {
         true
     }
 
+    /// `b`: switches the current block's type to its next policy for the
+    /// rest of the session, and restarts the block under it right away
+    /// (without the cue), resuming playback if it was paused. Returns the
+    /// block type and its new policy, or `None` if the current unit is not
+    /// a block.
+    pub fn cycle_policy(&mut self, now: Instant) -> Option<(BlockKind, Policy)> {
+        let kind = match self.current() {
+            Some(Unit::Block(block)) => block.kind(),
+            _ => return None,
+        };
+        let policy = self.blocks.policy(kind).next();
+        self.blocks.set_policy(kind, policy);
+        self.state = State::Playing;
+        self.ramp_k = 0;
+        self.enter_block(now, false);
+        Some((kind, policy))
+    }
+
     /// Sets the speed, clamped to `MIN_WPM..=MAX_WPM`. The current step
     /// keeps its deadline; the new speed applies from the next one.
     pub fn set_wpm(&mut self, wpm: u32) {
@@ -277,22 +295,28 @@ impl Player {
     /// block according to its policy.
     fn enter(&mut self, start: Instant) {
         self.phase = Phase::Unit;
-        let block = match self.current() {
-            Some(Unit::Block(block)) => block,
-            _ => {
-                let d = self
-                    .timing
-                    .duration(&self.doc.units, self.pos, self.wpm, self.ramp_k);
-                self.schedule(start, d.unwrap_or_default());
-                return;
-            }
+        if matches!(self.current(), Some(Unit::Block(_))) {
+            self.enter_block(start, self.blocks.cue);
+            return;
+        }
+        let d = self
+            .timing
+            .duration(&self.doc.units, self.pos, self.wpm, self.ramp_k);
+        self.schedule(start, d.unwrap_or_default());
+    }
+
+    /// Starts the current block according to its policy, with or without
+    /// the `▸ kind` cue first.
+    fn enter_block(&mut self, start: Instant, cue: bool) {
+        self.phase = Phase::Unit;
+        let Some(Unit::Block(block)) = self.current() else {
+            return;
         };
-        let kind = block.kind();
-        let policy = self.blocks.policy(kind);
+        let policy = self.blocks.policy(block.kind());
         // Reaching another block ends the chance to expand a skipped one.
         self.last_skipped = None;
         match policy {
-            Policy::Pause | Policy::Timed if self.blocks.cue => {
+            Policy::Pause | Policy::Timed if cue => {
                 self.phase = Phase::Cue;
                 let d = self.step(1.0);
                 self.schedule(start, d);
@@ -766,6 +790,42 @@ mod tests {
         p.play(t0);
         run_until(&mut p, t0, State::InBlock, 10);
         assert!(!p.expand_skipped());
+    }
+
+    #[test]
+    fn b_cycles_the_current_block_policy_and_restarts_it() {
+        let t0 = Instant::now();
+        let mut p = player(vec![
+            word("aaaa"),
+            code(&["a b", "c"]),
+            word("bbbb"),
+            code(&["x"]),
+        ]);
+        p.play(t0);
+        let t1 = run_until(&mut p, t0, State::InBlock, 5);
+
+        // pause -> timed: the panel stays open and starts counting down.
+        assert_eq!(p.cycle_policy(t1), Some((BlockKind::Code, Policy::Timed)));
+        assert_eq!(p.state(), State::InBlock);
+        assert!(p.next_deadline().is_some());
+
+        // timed -> lines: plays line by line, no cue.
+        assert_eq!(p.cycle_policy(t1), Some((BlockKind::Code, Policy::Lines)));
+        assert_eq!(p.state(), State::Playing);
+        assert!(matches!(p.view(), View::Line { index: 0, .. }));
+
+        // lines -> skip: placeholder.
+        assert_eq!(p.cycle_policy(t1), Some((BlockKind::Code, Policy::Skip)));
+        assert!(matches!(p.view(), View::Placeholder(_)));
+
+        // The new policy applies to later code blocks too.
+        run_until(&mut p, t1, State::Finished, 10);
+        assert_eq!(p.block_settings().code, Policy::Skip);
+
+        // Not on a block: nothing happens.
+        let mut p = player(vec![word("aaaa")]);
+        assert_eq!(p.cycle_policy(t0), None);
+        assert_eq!(p.block_settings(), &BlockSettings::default());
     }
 
     #[test]

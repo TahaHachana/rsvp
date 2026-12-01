@@ -226,8 +226,8 @@ The word is split into grapheme clusters, and the "letters" are its alphanumeric
 | `{` / `}` | Previous / next heading |
 | `g` + digits + `Enter` | Jump to a percentage |
 | `p` | Peek at the current paragraph |
-| `e` | Expand a skipped block |
-| `b` | Cycle the current block's policy for this session |
+| `e` | Expand the most recently skipped block (see `skip`) |
+| `b` | On a block, switch its type to the next policy (pause → timed → lines → skip) for this session. The block restarts under the new policy at once, without the cue, and playback resumes if paused |
 | `j` / `k`, `h` / `l` | Scroll inside a block panel |
 | `f` | Focus mode |
 | `?` | Help overlay |
@@ -235,6 +235,8 @@ The word is split into grapheme clusters, and the "letters" are its alphanumeric
 | `q` / `Ctrl+C` | Quit from any state (saves position) |
 
 Keys depend on state: in `InBlock`, `↑`/`↓` scroll the panel, and `+`/`-` are the only WPM keys.
+
+`b` and `e` confirm what they did, or say why they did nothing, in a dim message on the bottom row for 1.5 s (e.g. `code: timed`, `no skipped block to expand`). The bottom bar (M3) will take over this role.
 
 ### CLI
 

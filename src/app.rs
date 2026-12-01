@@ -5,6 +5,7 @@ use std::time::{Duration, Instant};
 use ratatui::crossterm::event::{self, Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 use ratatui::DefaultTerminal;
 
+use crate::blocks::kind_name;
 use crate::player::{Player, State};
 use crate::ui::{self, Theme, UiState};
 
@@ -61,6 +62,17 @@ pub fn handle_key(player: &mut Player, ui: &mut UiState, key: KeyEvent, now: Ins
         // Raw mode turns Ctrl+C into a key press instead of a signal.
         KeyCode::Char('c') if key.modifiers.contains(KeyModifiers::CONTROL) => return Action::Quit,
         KeyCode::Char(' ') => player.toggle(now),
+        KeyCode::Char('b') => match player.cycle_policy(now) {
+            Some((kind, policy)) => {
+                ui.flash(format!("{}: {}", kind_name(kind), policy.name()), now);
+            }
+            None => ui.flash("no block here to switch", now),
+        },
+        KeyCode::Char('e') => {
+            if !player.expand_skipped() {
+                ui.flash("no skipped block to expand", now);
+            }
+        }
         // `=` is `+` without Shift on most layouts.
         KeyCode::Char('+' | '=') | KeyCode::Up => player.adjust_wpm(WPM_STEP),
         KeyCode::Char('-') | KeyCode::Down => player.adjust_wpm(-WPM_STEP),
@@ -79,9 +91,12 @@ pub fn run(
     player.play(Instant::now());
     loop {
         terminal.draw(|frame| ui::render(frame, player, &mut ui, theme))?;
-        let timeout = player
-            .next_deadline()
-            .map_or(IDLE_POLL, |d| d.saturating_duration_since(Instant::now()));
+        let now = Instant::now();
+        let wake = [player.next_deadline(), ui.next_deadline(now)]
+            .into_iter()
+            .flatten()
+            .min();
+        let timeout = wake.map_or(IDLE_POLL, |d| d.saturating_duration_since(now));
         if event::poll(timeout)? {
             // Resize and other events just fall through to a redraw.
             if let Event::Key(key) = event::read()? {
@@ -245,6 +260,39 @@ mod tests {
             State::Finished,
             "Space leaves; the block was last"
         );
+    }
+
+    #[test]
+    fn b_cycles_the_block_policy_and_says_so() {
+        let (mut p, now) = in_timed_block();
+        let mut ui = UiState::default();
+        handle_key(&mut p, &mut ui, press(KeyCode::Char('b')), now);
+        assert_eq!(p.block_settings().code, crate::blocks::Policy::Lines);
+        assert_eq!(ui.message(now), Some("code: lines"));
+
+        let mut p = player();
+        handle_key(&mut p, &mut ui, press(KeyCode::Char('b')), now);
+        assert_eq!(ui.message(now), Some("no block here to switch"));
+    }
+
+    #[test]
+    fn e_expands_a_skipped_image() {
+        let units = crate::parse::markdown::units(
+            "![diagram](d.png)\n\nAfter it.",
+            &NormalizeOptions::default(),
+        );
+        let doc = Document::new(units, SourceMeta::new(None, Format::Markdown, b""));
+        let mut p = Player::new(doc, Timing::default(), BlockSettings::default(), 300);
+        let mut ui = UiState::default();
+        let t0 = Instant::now();
+        p.play(t0);
+        let t1 = p.next_deadline().unwrap();
+        p.tick(t1);
+        assert_eq!(p.state(), State::Playing, "image was skipped");
+        handle_key(&mut p, &mut ui, press(KeyCode::Char('e')), t1);
+        assert_eq!(p.state(), State::InBlock);
+        handle_key(&mut p, &mut ui, press(KeyCode::Char('e')), t1);
+        assert_eq!(ui.message(t1), Some("no skipped block to expand"));
     }
 
     #[test]
