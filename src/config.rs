@@ -379,7 +379,15 @@ accent = "red"
 
     #[test]
     fn default_path_is_under_the_config_dir() {
+        // XDG on Linux, Application Support on macOS, AppData on Windows:
+        // always config.toml in a directory named for rsvp.
         let path = Config::default_path().unwrap();
-        assert!(path.ends_with("rsvp/config.toml"), "{}", path.display());
+        assert_eq!(path.file_name().unwrap(), "config.toml");
+        assert!(
+            path.components()
+                .any(|c| c.as_os_str().to_string_lossy().contains("rsvp")),
+            "{}",
+            path.display()
+        );
     }
 }
