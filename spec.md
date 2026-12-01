@@ -1,0 +1,345 @@
+# RSVP Speed-Reading TUI — Spec
+
+Nov 30, 2026 · @Taha Hachana
+
+## Overview
+
+Build a terminal app, working name `rsvp`, that plays a document one word at a time in the centre of the screen (rapid serial visual presentation). Prose is shown word by word. Structured blocks such as code and tables are not: they get their own presentation, set by a per-block policy.
+
+### Goals
+
+- Read plain text, Markdown and PDF files from the CLI: `rsvp <file>`.
+- Show each word with its optimal recognition point (ORP) pinned to a fixed column and highlighted.
+- Adjust speed live (default 300 WPM), with extra time for long words and punctuation.
+- Handle code, tables, math and images through configurable policies: `pause`, `timed`, `lines`, `skip`.
+- Let the reader rewind and skip by word, sentence and paragraph, and peek at context without losing their place.
+- Remember the reading position per file and resume from it.
+
+### Non-goals (v1)
+
+- EPUB, HTML and DOCX input (the parser design should allow them later).
+- OCR for scanned PDFs.
+- Editing documents, annotations or sync across machines.
+- A GUI or web front end.
+
+## Architecture and data model
+
+Every input format is parsed into one shared intermediate representation: a flat `Vec<Unit>`. The player, timing and rendering code only ever see units, never the source format. Adding a format means writing one parser and nothing else.
+
+Pipeline: **parser** (per format) → **normalizer** (tokenize, compute ORP and pauses) → **document** (`Vec<Unit>` plus an index of sentences, paragraphs and headings) → **player** (state machine and clock) → **renderer** (ratatui).
+
+### Core types
+
+```rust
+pub enum Unit {
+    Word(Word),
+    Heading { level: u8, text: String },
+    Block(Block),
+    Break(BreakKind),
+}
+
+pub struct Word {
+    pub text: String,
+    pub orp: usize,          // grapheme index into `text` of the pivot letter (see ORP)
+    pub pause: Pause,        // extra delay after this word
+    pub style: InlineStyle,  // bold, italic, inline code, link
+}
+
+pub enum Pause {
+    None,
+    Comma,     // ends with `,`
+    Clause,    // ends with `;` `:` `—` `–`
+    Sentence,  // ends with `.` `!` `?` `…`
+}
+
+pub enum BreakKind { Paragraph, Section, ListItem, QuoteStart, QuoteEnd }
+
+pub enum Block {
+    Code  { lang: Option<String>, lines: Vec<String> },
+    Table { header: Vec<String>, rows: Vec<Vec<String>> },
+    Math  { tex: String, display: bool },
+    Image { alt: String, src: Option<String> },
+}
+
+pub struct Document {
+    pub units: Vec<Unit>,
+    pub sentences: Vec<usize>,   // unit index where each sentence starts
+    pub paragraphs: Vec<usize>,
+    pub headings: Vec<(usize, u8, String)>,
+    pub source: SourceMeta,      // path, format, content hash
+}
+```
+
+### Rules
+
+- Parsers return `Result<Document, ParseError>` and must not panic on malformed input.
+- Inline code (`` `foo` ``) stays a `Word` with `InlineStyle::Code`. Only fenced or indented code becomes `Block::Code`.
+- Words over 13 characters (grapheme clusters) may be split, each piece but the last ending in a hyphen. A word with hyphens splits at them; otherwise it splits into equal chunks of at most 10 characters. URLs and inline code are never split. This is a config option, off by default.
+- The document index is built once after parsing, so navigation is a binary search.
+- `units` is strictly flat: no unit contains other units. A unit index is the only position used for seeking, the index and resume state.
+- Block quotes are delimited by `Break(QuoteStart)` and `Break(QuoteEnd)` markers. They may nest; the renderer tracks the depth.
+- `Pause` is detected after stripping trailing closing quotes and brackets, so `end."` and `(see above).` both count as `Sentence`.
+
+### Tokenizing
+
+- Text splits into words on whitespace, and punctuation stays attached to its word. Contractions (`don't`), URLs and numbers (`3.14`) stay whole.
+- No-break spaces (U+00A0, U+202F) do not split, so `10 km` written with one is a single word.
+- A word joined to the next by an em dash (`this—that`) splits after the dash: `this—`, `that`. URLs are exempt.
+- A dash standing alone (`word — word`, also `–` or `-`) is not shown. It raises the previous word's pause to at least `Clause`.
+- These abbreviations do not end a sentence: `Mr.` `Mrs.` `Ms.` `Dr.` `vs.` `e.g.` `i.e.` `cf.` (case-insensitive). `etc.` still does, because it often ends one.
+- Inline code is shown exactly as written, with no pause and no splitting.
+
+## Input parsers
+
+The format comes from the file extension (case-insensitive: `.txt`/`.text`, `.md`/`.markdown`, `.pdf`), overridable with `--format`. Stdin and unknown extensions are read as plain text. Text input must be UTF-8; a leading byte-order mark is dropped, and invalid UTF-8 is a clear error rather than a lossy guess.
+
+| Format | Crate | Structure detection |
+| --- | --- | --- |
+| Plain text (`.txt`, stdin) | none | Blank line = paragraph break. A run of 2+ lines indented 4+ columns (tabs advance to the next multiple of 4) = `Block::Code`; blank lines inside the run belong to it, as in Markdown. Code lines have tabs expanded and their common indentation removed. A single indented line is prose. |
+| Markdown (`.md`) | `pulldown-cmark` (with tables and math options) | Map events directly: fenced/indented code, tables, display math, images, headings, lists, quotes. Front matter is skipped. |
+| PDF (`.pdf`) | `mupdf` bindings (fallback: `pdfium-render`) | Heuristics on text spans, below. |
+
+### PDF heuristics
+
+PDFs have no semantic structure, so the parser works from text spans with font and position data.
+
+1. **Code:** consecutive lines whose spans all use a monospace font (name matches `mono`, `courier`, `consolas`, `menlo`, `code`, or the font's fixed-pitch flag) become one `Block::Code`. Keep the original line breaks and leading spaces, rebuilt from x offsets divided by the character width.
+2. **Headings:** lines whose font size is clearly above the body size (the most common size) become `Heading`. Level comes from size rank.
+3. **Paragraphs:** a vertical gap larger than 1.5 × line height means a paragraph break.
+4. **Noise:** drop running headers, footers and page numbers (text repeated at the same position on most pages, or a lone number near the page edge).
+5. **Hyphenation:** join a word split by a hyphen at the end of a line.
+6. **Tables:** not detected in v1. They come through as words.
+
+`--no-detect` turns off steps 1 and 2 when the heuristics get it wrong. A PDF with no extractable text exits with a clear error that mentions OCR is unsupported.
+
+## Block handling
+
+Code is not read in a straight line, so it is never played word by word. Every block type has a policy, set per type in config and switchable at runtime.
+
+| Policy | Behaviour | Default for |
+| --- | --- | --- |
+| `pause` | Playback stops. The block appears in a centred, bordered panel (code is syntax-highlighted with `syntect`). Space resumes. | Code, tables, math |
+| `timed` | Same panel, but it moves on by itself after `base_ms + per_line_ms × lines + per_token_ms × tokens`. Scrolling freezes the countdown, and the panel then behaves like `pause`. Space leaves the block at any time. Other keys keep their usual meaning and don't touch the countdown. | none |
+| `lines` | One line at a time, centred as a block, indentation kept. Time per line scales with its token count. | none |
+| `skip` | Shows a placeholder such as `⟨code · rust · 14 lines⟩` for 600 ms. `e` expands the most recently skipped block into `pause` mode, both during the placeholder and afterwards until playback reaches the next block. | Images |
+
+### Panel details
+
+- The panel shows a title bar with the block kind, language and line count, e.g. `code · rust · 14 lines`.
+- Blocks taller than the terminal scroll with `j`/`k` or `↑`/`↓`. A scrollbar appears when needed.
+- Wide lines scroll horizontally with `h`/`l`. They are not wrapped, because wrapping breaks code.
+- Tables render with column alignment. Math shows the raw TeX in v1.
+- Before a `pause` or `timed` block, the word display shows a short cue (`▸ code`) for one word interval so the stop doesn't jar. This can be turned off.
+
+### Inline elements
+
+- Inline code: shown as a word in the code colour.
+- Links: only the anchor text is shown, underlined.
+- List items: a `•` cue at the pivot column and a short pause before each item.
+- Quotes: words between `QuoteStart` and `QuoteEnd` show a `▌` marker to the left of the reading line, one per nesting level.
+- Headings: shown as their own unit, centred, bold and in the accent colour, held for 2× the normal interval. A heading wider than the line ends in `…`.
+
+## Playback engine
+
+The player is a state machine driven by a monotonic clock, separate from rendering so it can be tested without a terminal.
+
+### States
+
+`Playing` → `Paused` (user) · `Playing` → `InBlock` (a block with `pause`/`timed` policy) → `Playing` (resume or timer) · any state → `Peek` (context view) → previous state · `Playing` → `Finished` at the end of the document.
+
+- The player starts `Paused` on the first shown unit (`Finished` if the document has none), and the app starts playback as soon as it opens. Paragraph, section and quote markers are never on screen; playback steps over them.
+- Resuming replays the current unit with its full time and restarts the speed ramp.
+- WPM is clamped to 50–2000. A WPM change applies from the next unit; the one on screen keeps its deadline.
+- At the end, the last unit stays on screen and `Space` does nothing.
+- The player reads no clock: every time-dependent call takes `now`, so tests drive it with exact instants.
+
+### Timing
+
+Base interval = `base = 60_000 / wpm` ms. A word's display time is:
+
+```
+duration = base × length × (1 + punctuation + break) ÷ ramp
+```
+
+| Term | Value |
+| --- | --- |
+| `length` | By letter count (as in ORP): 1–3 → 0.9, 4–7 → 1.0, 8–11 → 1.2, 12+ → 1.5 |
+| `punctuation` | From `Pause`: `None` 0, `Comma` +0.5, `Clause` +0.75, `Sentence` +1.0 |
+| `break` | +1.5 if the next unit is a `Paragraph` or `Section` break, else 0. Quote markers in between are skipped, so a word ending a quoted paragraph still gets it |
+| `ramp` | For the k-th unit shown after a resume or seek (k = 0 … `ramp_words` − 1): `0.5 + 0.5 × k / ramp_words`, then 1.0. Words, headings and list cues all count. `ramp_words = 0` turns the ramp off |
+
+The additive terms are summed before multiplying, so they never compound. For example, `sentence.` (8 letters) before a paragraph break shows for `base × 1.2 × (1 + 1.0 + 1.5) = 4.2 × base`.
+
+Other units:
+
+- `Heading`: `base × heading` (default 2.0) ÷ `ramp`, with no length or punctuation terms.
+- `Break(ListItem)`: shows the `•` cue for `base × list_item` (default 0.5).
+- `Break(Paragraph | Section | QuoteStart | QuoteEnd)`: no display time of its own. Paragraph and section pauses are charged to the preceding word through the `break` term.
+- `Block`: timed by its policy (spec › Block handling), not by this formula.
+
+All factors live in config (`[timing]`), including the length factors. WPM is at least 1. The ramp-up stops a resume from feeling abrupt. Scheduling uses `Instant` deadlines, not accumulated sleeps, so timing doesn't drift: each deadline counts from the previous one, not from when the tick ran. At most one unit advances per tick, so every unit is on screen for at least one frame, and after a stall longer than 250 ms (a suspended laptop) the next unit is timed from now instead of racing to catch up.
+
+### ORP
+
+The word is split into grapheme clusters, and the "letters" are its alphanumeric graphemes; leading and trailing punctuation is ignored. Pivot position among the letters, by letter count: 1 → 0, 2–5 → 1, 6–9 → 2, 10–13 → 3, 14+ → 4. `Word::orp` stores that letter's grapheme index in the full `text`. For example, `"Hello,` has 5 letters, so the pivot is the 2nd letter, `e`, and `orp = 2`. The pivot letter is drawn in the accent colour at a fixed column, 40% across the reading line (rounded down), with the rest of the word laid out around it by display width, so wide characters such as CJK keep the pivot in place. A word too wide for the line is cut from its start on the left and its end on the right; the pivot is never moved. Faint guide marks (`╷` above, `╵` below) mark the pivot column and are on by default.
+
+### Navigation
+
+- Seek by word, sentence or paragraph, backward and forward, using the document index.
+- Jump to the next or previous heading, and to a percentage (`g` then digits).
+- Seeking while playing keeps playing. Seeking into a block opens it according to its policy.
+- **Peek:** shows the current paragraph as wrapped text with the current word highlighted. Playback is paused while peeking.
+
+## TUI, keybindings, CLI and config
+
+### Layout
+
+- **Centre:** the reading line, vertically centred, with the pivot guide marks. Block panels replace it when open.
+- **Top bar (dimmable):** file name and the current heading path, e.g. `Ch. 3 › Ownership`.
+- **Bottom bar:** progress bar, `42%`, WPM, time left at current speed, and state (`▶` / `‖` / `code`).
+- `f` toggles focus mode, which hides both bars.
+- Minimum terminal size is 40×10. Smaller sizes show a resize message with the current and needed size instead of crashing. Rendering is safe at any size, down to 0×0.
+
+### Keybindings
+
+| Key | Action |
+| --- | --- |
+| `Space` | Play / pause; leave a block and resume |
+| `+` / `-` | WPM ±25 (`=` also works as `+`, so no Shift is needed) |
+| `↑` / `↓` | WPM ±25; in a block panel, scroll instead |
+| `←` / `→` | Back / forward one word (one sentence with `Shift`) |
+| `[` / `]` | Previous / next paragraph |
+| `{` / `}` | Previous / next heading |
+| `g` + digits + `Enter` | Jump to a percentage |
+| `p` | Peek at the current paragraph |
+| `e` | Expand a skipped block |
+| `b` | Cycle the current block's policy for this session |
+| `j` / `k`, `h` / `l` | Scroll inside a block panel |
+| `f` | Focus mode |
+| `?` | Help overlay |
+| `Esc` | Close the help overlay or peek; does nothing otherwise |
+| `q` / `Ctrl+C` | Quit from any state (saves position) |
+
+Keys depend on state: in `InBlock`, `↑`/`↓` scroll the panel, and `+`/`-` are the only WPM keys.
+
+### CLI
+
+```
+rsvp <FILE> [--wpm N] [--format txt|md|pdf] [--from PERCENT]
+            [--code POLICY] [--tables POLICY] [--math POLICY] [--images POLICY]
+            [--no-detect] [--no-resume] [--theme NAME] [--config PATH]
+
+POLICY = pause | timed | lines | skip
+```
+
+If `FILE` is `-` or absent and stdin is piped, read stdin as plain text. Keys are still read from the terminal (`/dev/tty`). With no `FILE` and nothing piped, exit with an error pointing to `--help`. Errors opening or parsing the input are reported before the terminal is taken over.
+
+### Config
+
+TOML at `$XDG_CONFIG_HOME/rsvp/config.toml`. CLI flags win over config.
+
+```toml
+wpm = 300
+ramp_words = 5
+split_long_words = false
+block_cue = true
+
+[timing]
+short_word = 0.9       # length factor, 1–3 letters
+long_word = 1.2        # 8–11 letters
+very_long_word = 1.5   # 12+ letters
+comma = 0.5
+clause = 0.75
+sentence = 1.0
+paragraph = 1.5
+heading = 2.0
+list_item = 0.5
+
+[blocks]
+code = "pause"
+table = "pause"
+math = "pause"
+image = "skip"
+
+[blocks.timed]
+base_ms = 1500
+per_line_ms = 400
+per_token_ms = 40
+
+[theme]
+accent = "red"
+```
+
+### Resume state
+
+Store resume state in `$XDG_STATE_HOME/rsvp/positions.json`. Each entry holds:
+
+- `content_hash` and the canonical `path`
+- `unit_index`, `wpm` and `last_read`
+- `parse_key`: parser version + format + options that change units (`--no-detect`, `split_long_words`)
+- `anchor`: the text of the next 8 words from the saved position
+
+Lookup:
+
+1. **Exact:** same `content_hash` and `parse_key`. Resume at `unit_index`.
+2. **Re-anchor:** the content hash matches but the `parse_key` differs, or the hash differs but the path matches (the file was edited). Search for `anchor` and resume at the match nearest the old relative position.
+3. **Fallback:** if the anchor isn't found, resume at the same percentage, and say so in the bottom bar.
+
+Prune entries older than 180 days.
+
+## Stack, layout and milestones
+
+### Stack
+
+Rust (stable, 2021 edition). `ratatui` + `crossterm` for the TUI, `pulldown-cmark` for Markdown, `syntect` for highlighting, `mupdf` for PDF, `clap` (derive) for the CLI, `serde` + `toml` + `serde_json` for config and state, `directories` for XDG paths, `unicode-segmentation` + `unicode-width` for word splitting and display width, `thiserror` / `anyhow` for errors.
+
+### Project layout
+
+```
+src/
+  main.rs          # CLI, wiring
+  app.rs           # event loop, key handling
+  config.rs
+  state.rs         # resume positions
+  model.rs         # Unit, Word, Block, Document
+  normalize.rs     # tokenizing, ORP, pauses, index
+  timing.rs        # display time per unit, ramp
+  parse/{mod,text,markdown,pdf}.rs
+  player.rs        # state machine + clock, no terminal code
+  ui/{mod,reader,panel,bars,help}.rs
+tests/fixtures/    # sample .txt, .md, .pdf
+```
+
+Put PDF support behind a cargo feature (`pdf`, on by default) so the crate builds without MuPDF.
+
+### Milestones
+
+1. **M1, plain-text RSVP:** model, normalizer, player, reader view, WPM and pause keys.
+2. **M2, Markdown and blocks:** Markdown parser, all four block policies, panel with highlighting, headings and lists.
+3. **M3, navigation:** document index, sentence, paragraph and heading seek, peek, percentage jump, progress bar.
+4. **M4, persistence:** config file, resume state, themes, help overlay.
+5. **M5, PDF:** span extraction, code and heading detection, noise removal, `--no-detect`.
+
+### Testing
+
+- Unit tests for ORP, timing multipliers, tokenizing (Unicode, contractions, URLs, numbers like `3.14`).
+- Snapshot tests (`insta`) of the `Vec<Unit>` from each fixture file.
+- Player tests with a fake clock: feed time, assert the current unit and state.
+- Render tests with ratatui's `TestBackend` for the reader line, panel and bars.
+
+### Acceptance criteria
+
+- [ ] `tests/fixtures/accept_300.txt` (300 words, 20 sentences, 4 paragraphs) at 300 WPM plays in 60–75 s with the fake clock, including punctuation pauses and the resume ramp.
+- [ ] The pivot letter stays in the same terminal column for every word.
+- [ ] A Markdown file with a fenced code block pauses on it and shows it highlighted, scrollable, with indentation intact.
+- [ ] The policy for each block type (code, table, math, image) can be set from the CLI, the config and the `b` key.
+- [ ] Quitting and reopening a file resumes at the same unit. After a small edit to the file, it resumes at the same passage.
+- [ ] A PDF with code in a monospace font gives a `Block::Code` with its line breaks kept.
+- [ ] Resizing the terminal during playback never panics.
+- [ ] `cargo clippy -- -D warnings` and `cargo test` pass.
+
+### Open questions
+
+- Final name for the binary.
+- Whether `lines` mode should become the default for blocks under 5 lines.
+- PDF backend licensing: MuPDF is AGPL, so a binary built with the default `pdf` feature is AGPL. Either accept that, or make `pdfium-render` (Apache-2.0/MIT) the default and MuPDF the optional backend.

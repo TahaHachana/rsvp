@@ -1,0 +1,87 @@
+---
+source: tests/text_parser.rs
+expression: "common::dump(&doc.units)"
+---
+word "The" orp=1
+word "Reader's" orp=2
+word "Guide" orp=1
+break Paragraph
+word "Rapid" orp=1
+word "serial" orp=2
+word "visual" orp=2
+word "presentation" orp=3
+word "shows" orp=1
+word "one" orp=1
+word "word" orp=1
+word "at" orp=1
+word "a" orp=0
+word "time." orp=1 Sentence
+word "It's" orp=1
+word "fast—" orp=1 Clause
+word "faster" orp=2
+word "than" orp=1
+word "you'd" orp=1
+word "expect." orp=2 Sentence
+word "Pi" orp=1
+word "is" orp=1
+word "roughly" orp=2
+word "3.14," orp=2 Comma
+word "e.g." orp=2
+word "close" orp=1
+word "enough." orp=2 Sentence
+break Paragraph
+word "\"Can" orp=2
+word "it" orp=1
+word "handle" orp=2
+word "quotes?\"" orp=2 Sentence
+word "she" orp=1
+word "asked." orp=1 Sentence
+word "(Yes," orp=2 Comma
+word "it" orp=1
+word "can.)" orp=1 Sentence
+word "The" orp=1
+word "rest" orp=1 Clause
+word "dashes," orp=2 Comma
+word "semicolons;" orp=3 Clause
+word "colons:" orp=2 Clause
+word "all" orp=1
+word "pause" orp=1
+word "differently…" orp=3 Sentence
+word "see" orp=1
+word "https://example.org/rsvp?x=1." orp=4 Sentence
+break Paragraph
+word "Indented" orp=2
+word "code" orp=1
+word "is" orp=1
+word "kept" orp=1
+word "as" orp=1
+word "a" orp=0
+word "block:" orp=1 Clause
+break Paragraph
+code lang=None
+  |fn main() {
+  |    println!("hello");
+  |
+  |    rsvp::run();
+  |}
+break Paragraph
+word "After" orp=1
+word "the" orp=1
+word "block," orp=1 Comma
+word "prose" orp=1
+word "resumes." orp=2 Sentence
+word "A" orp=0
+word "tab-indented" orp=4
+word "line" orp=1
+word "alone" orp=1
+word "is" orp=1
+word "just" orp=1
+word "prose." orp=1 Sentence
+word "Naïve" orp=1
+word "café" orp=1
+word "owners" orp=2
+word "ran" orp=1
+word "10\u{a0}km" orp=1
+word "on" orp=1
+word "日本語" orp=1
+word "day." orp=1 Sentence

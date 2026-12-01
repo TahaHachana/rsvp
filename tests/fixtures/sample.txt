@@ -1,0 +1,19 @@
+The Reader's Guide
+
+Rapid serial visual presentation shows one word at a time. It's fast—
+faster than you'd expect. Pi is roughly 3.14, e.g. close enough.
+
+"Can it handle quotes?" she asked. (Yes, it can.) The rest — dashes,
+semicolons; colons: all pause differently… see https://example.org/rsvp?x=1.
+
+Indented code is kept as a block:
+
+    fn main() {
+        println!("hello");
+
+        rsvp::run();
+    }
+
+After the block, prose resumes.
+	A tab-indented line alone is just prose.
+Naïve café owners ran 10 km on 日本語 day.
