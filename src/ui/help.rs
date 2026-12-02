@@ -25,6 +25,7 @@ pub const KEYS: &[(&str, &str)] = &[
     ("h l", "Scroll an open block sideways"),
     ("b", "Next policy for this block type"),
     ("e", "Open the last skipped block"),
+    ("c", "Context lines above and below"),
     ("f", "Focus mode (hide the bars)"),
     ("?", "This help"),
     ("q", "Quit (saves your place)"),

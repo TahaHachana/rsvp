@@ -99,6 +99,11 @@ pub fn handle_key(player: &mut Player, ui: &mut UiState, key: KeyEvent, now: Ins
         KeyCode::Char('g') => ui.percent_input = Some(String::new()),
         KeyCode::Char('p') => player.peek(),
         KeyCode::Char('f') => ui.focus = !ui.focus,
+        KeyCode::Char('c') => {
+            ui.context = !ui.context;
+            let state = if ui.context { "on" } else { "off" };
+            ui.flash(format!("context {state}"), now);
+        }
         KeyCode::Char('?') => {
             ui.help = true;
             player.hold();
@@ -222,14 +227,17 @@ fn percent_prompt(player: &mut Player, ui: &mut UiState, key: KeyEvent, now: Ins
 pub const STARTUP_MESSAGE: Duration = Duration::from_secs(3);
 
 /// Runs until the user quits. Playback starts right away; `message`, if
-/// any, shows in the bottom bar for [`STARTUP_MESSAGE`].
+/// any, shows in the bottom bar for [`STARTUP_MESSAGE`]. `context` turns
+/// the context lines on at the start.
 pub fn run(
     terminal: &mut DefaultTerminal,
     player: &mut Player,
     theme: &Theme,
     message: Option<String>,
+    context: bool,
 ) -> std::io::Result<()> {
     let mut ui = UiState::default();
+    ui.context = context;
     let now = Instant::now();
     if let Some(message) = message {
         ui.flash_for(message, now, STARTUP_MESSAGE);
@@ -586,6 +594,20 @@ mod tests {
         assert!(ui.focus);
         keys(&mut p, &mut ui, &[KeyCode::Char('f')]);
         assert!(!ui.focus);
+    }
+
+    #[test]
+    fn c_toggles_context_lines_and_ctrl_c_still_quits() {
+        let (mut p, mut ui) = (long_player(), UiState::default());
+        let now = Instant::now();
+        keys(&mut p, &mut ui, &[KeyCode::Char('c')]);
+        assert!(ui.context);
+        assert_eq!(ui.message(now), Some("context on"));
+        keys(&mut p, &mut ui, &[KeyCode::Char('c')]);
+        assert!(!ui.context);
+        let ctrl_c = KeyEvent::new(KeyCode::Char('c'), KeyModifiers::CONTROL);
+        assert_eq!(handle_key(&mut p, &mut ui, ctrl_c, now), Action::Quit);
+        assert!(!ui.context);
     }
 
     #[test]

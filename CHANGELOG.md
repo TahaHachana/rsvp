@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- `c` shows context lines: the text you've just read, faint, above the
+  word, and the text coming next below it, so you can see where you are
+  in the passage without pausing. Off by default; `context = true` in the
+  config turns it on at startup.
+
 ## 0.2.1 (2026-12-01)
 
 - PDF support no longer needs the fontconfig development files to build:

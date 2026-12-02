@@ -21,6 +21,7 @@ fn readme_config_example_parses_to_the_defaults() {
     let default = Config::default();
     assert_eq!(config.wpm, default.wpm);
     assert_eq!(config.chapter_pause, default.chapter_pause);
+    assert_eq!(config.context, default.context);
     assert_eq!(config.timing(), default.timing());
     assert_eq!(config.block_settings(), default.block_settings());
     assert_eq!(

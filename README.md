@@ -77,6 +77,7 @@ Press `?` while reading to see these.
 | `Space` | Play / pause; leave a block |
 | `+` / `-` | Faster / slower by 25 wpm (`=` works as `+`) |
 | `↑` / `↓` | Same, outside an open block |
+| `c` | Context lines above and below |
 | `f` | Focus mode (hide the bars) |
 | `?` | This help |
 | `q` | Quit (saves your place) |
@@ -167,6 +168,7 @@ ramp_words = 5           # words to reach full speed after a pause
 split_long_words = false # split words over 13 characters into chunks
 block_cue = true         # show "▸ code" just before a block opens
 chapter_pause = true     # stop on a card at each new chapter
+context = false          # start with context lines on (`c` toggles)
 
 # Extra time, in word intervals, by word length and punctuation.
 [timing]

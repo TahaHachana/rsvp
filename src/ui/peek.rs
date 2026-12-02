@@ -18,7 +18,44 @@ pub const MAX_COLUMN: u16 = 72;
 const TITLE: &str = "peek · p or Esc to return";
 
 /// One wrapped token: its text and style.
-type Token = (String, Style);
+pub type Token = (String, Style);
+
+/// How a unit reads as text, with its style: words keep their inline
+/// style, headings are bold accent, list items are `•` and blocks their
+/// label. Breaks have no text. Shared with the context lines.
+pub fn unit_token(unit: &Unit, theme: &Theme) -> Option<Token> {
+    let token = match unit {
+        Unit::Word(w) => {
+            let mut style = Style::default();
+            if w.style.bold {
+                style = style.add_modifier(Modifier::BOLD);
+            }
+            if w.style.italic {
+                style = style.add_modifier(Modifier::ITALIC);
+            }
+            if w.style.link {
+                style = style.add_modifier(Modifier::UNDERLINED);
+            }
+            if w.style.code {
+                style = style.fg(theme.code);
+            }
+            (w.text.clone(), style)
+        }
+        Unit::Heading { text, .. } => (
+            text.clone(),
+            Style::default()
+                .fg(theme.accent)
+                .add_modifier(Modifier::BOLD),
+        ),
+        Unit::Break(BreakKind::ListItem) => ("•".to_owned(), Style::default().fg(theme.accent)),
+        Unit::Block(block) => (
+            format!("⟨{}⟩", block_label(block)),
+            Style::default().fg(theme.dim),
+        ),
+        Unit::Break(_) => return None,
+    };
+    Some(token)
+}
 
 /// Turns the paragraph's units into styled tokens. Returns the tokens and
 /// the index of the current unit's token, if it has one.
@@ -26,35 +63,8 @@ fn tokens(units: &[Unit], current: usize, theme: &Theme) -> (Vec<Token>, Option<
     let mut out = Vec::new();
     let mut current_token = None;
     for (i, unit) in units.iter().enumerate() {
-        let token = match unit {
-            Unit::Word(w) => {
-                let mut style = Style::default();
-                if w.style.bold {
-                    style = style.add_modifier(Modifier::BOLD);
-                }
-                if w.style.italic {
-                    style = style.add_modifier(Modifier::ITALIC);
-                }
-                if w.style.link {
-                    style = style.add_modifier(Modifier::UNDERLINED);
-                }
-                if w.style.code {
-                    style = style.fg(theme.code);
-                }
-                (w.text.clone(), style)
-            }
-            Unit::Heading { text, .. } => (
-                text.clone(),
-                Style::default()
-                    .fg(theme.accent)
-                    .add_modifier(Modifier::BOLD),
-            ),
-            Unit::Break(BreakKind::ListItem) => ("•".to_owned(), Style::default().fg(theme.accent)),
-            Unit::Block(block) => (
-                format!("⟨{}⟩", block_label(block)),
-                Style::default().fg(theme.dim),
-            ),
-            Unit::Break(_) => continue,
+        let Some(token) = unit_token(unit, theme) else {
+            continue;
         };
         if i == current {
             current_token = Some(out.len());

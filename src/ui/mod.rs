@@ -1,6 +1,7 @@
 //! Terminal rendering with ratatui.
 
 pub mod bars;
+pub mod context;
 pub mod help;
 pub mod panel;
 pub mod peek;
@@ -92,6 +93,8 @@ pub struct UiState {
     pub percent_input: Option<String>,
     /// Focus mode: both bars hidden.
     pub focus: bool,
+    /// Context lines above and below the reading line.
+    pub context: bool,
     /// The help overlay is open.
     pub help: bool,
     /// The table of contents overlay, while open.
@@ -167,6 +170,11 @@ pub fn render(frame: &mut Frame, player: &Player, ui: &mut UiState, theme: &Them
         }
         view => {
             ui.panel.close();
+            // Not in `lines` mode, whose centred block lines would clash.
+            if ui.context && !matches!(view, View::Line { .. }) {
+                let doc = player.document();
+                context::render(doc, player.position(), body, frame.buffer_mut(), theme);
+            }
             let reader = reader::Reader::new(view, theme).quote(player.quote_depth());
             frame.render_widget(reader, body);
         }
@@ -273,8 +281,13 @@ mod tests {
         for w in 0..=90 {
             for h in 0..=14 {
                 let mut t = Terminal::new(TestBackend::new(w, h)).unwrap();
-                t.draw(|f| render(f, &p, &mut UiState::default(), &theme))
-                    .unwrap();
+                for context in [false, true] {
+                    let mut ui = UiState {
+                        context,
+                        ..UiState::default()
+                    };
+                    t.draw(|f| render(f, &p, &mut ui, &theme)).unwrap();
+                }
             }
         }
     }
