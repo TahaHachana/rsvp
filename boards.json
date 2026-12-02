@@ -1,8 +1,8 @@
 {
   "version": 18,
   "metadata": {
-    "instance_id": "1a84e620-4c2b-4972-a2c7-6f33852a3bd8",
-    "saved_at": "2026-12-01T16:42:32.855734872Z",
+    "instance_id": "b13a97c8-d915-4052-8623-addc8f8bfe41",
+    "saved_at": "2026-12-02T08:30:10.261010163Z",
     "writer_version": "0.13.1",
     "writer_commit": "31c784413e00e53dcedce69f3b1d89e34d6db22d"
   },
@@ -23,10 +23,10 @@
         "sprint_name_used_count": 0,
         "sprint_names": [],
         "sprint_prefix": null,
-        "task_list_view": "Flat",
+        "task_list_view": "ColumnView",
         "task_sort_field": "Default",
         "task_sort_order": "Ascending",
-        "updated_at": "2026-11-30T19:50:41.087161028Z"
+        "updated_at": "2026-12-02T08:23:29.077467107Z"
       }
     ],
     "cards": [
@@ -54,6 +54,26 @@
       },
       {
         "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
+        "card_number": 45,
+        "column_id": "11beafe1-86a6-47bf-a5b9-ebc89e2f83d7",
+        "completed_at": null,
+        "created_at": "2026-12-02T08:27:06.915125729Z",
+        "description": "The README opens with a text-only mock-up of the screen. Replace it with a recorded GIF that shows real playback and colour.\n\n**Tools:** use VHS (charmbracelet/vhs), which renders a scripted `.tape` file to a GIF, so it can be re-run after UI changes. It needs `vhs`, `ttyd` and `ffmpeg`. Only ffmpeg is installed now: `sudo apt install ttyd`, then `go install github.com/charmbracelet/vhs@latest` (or a release binary).\n\n**Steps**\n- Write `assets/demo.tape`:\n  - about 90×20, with a dark theme\n  - `Env XDG_STATE_HOME /tmp/rsvp-demo`, so real saved positions aren't touched\n  - run `rsvp tests/fixtures/book.pdf`\n  - a few seconds of playback, a code-block panel, `t` for the table of contents, maybe `c` for context lines, then `q`\n- Render `assets/demo.gif`. Keep it under about 15 s and 1–2 MB.\n- Add `\"assets\"` to `exclude` in Cargo.toml, so the GIF isn't packaged.\n- README: replace the code block with `![rsvp playing a PDF, one word at a time](assets/demo.gif)`, and reword \"The pivot letter (the `s` here)…\".\n- crates.io resolves the relative image through `repository`, so no extra step is needed there. No test changes are needed either: `tests/readme.rs` doesn't check this block.",
+        "due_date": null,
+        "id": "d771cc96-6058-4b91-99fd-b7fc3c16d427",
+        "labels": [],
+        "points": null,
+        "position": 0,
+        "prefix": "RSVP",
+        "priority": "Low",
+        "sprint_id": null,
+        "sprint_logs": [],
+        "status": "Todo",
+        "title": "Replace the README's text mock-up with a demo GIF",
+        "updated_at": "2026-12-02T08:27:06.915125729Z"
+      },
+      {
+        "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
         "card_number": 3,
         "column_id": "f19ac126-fdbe-4745-a184-62d86e322fd1",
         "completed_at": "2026-11-30T19:58:09.084255563Z",
@@ -73,6 +93,26 @@
         "status": "Done",
         "title": "Core types in model.rs",
         "updated_at": "2026-11-30T19:58:09.084255526Z"
+      },
+      {
+        "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
+        "card_number": 46,
+        "column_id": "11beafe1-86a6-47bf-a5b9-ebc89e2f83d7",
+        "completed_at": null,
+        "created_at": "2026-12-02T08:30:10.260811274Z",
+        "description": "Publish compiled binaries with each GitHub release, so users don't need a C compiler and libclang to get PDF support.\n\n**Licensing (AGPL, because MuPDF is bundled)**\n- The default (`pdf`) binary is AGPL-3.0, and our source stays MIT. Distributing it is allowed if we:\n  - ship `LICENSE` (MIT), the AGPL-3.0 text and a `THIRD-PARTY-NOTICES` file in every archive. Generate the notices with `cargo-about` or `cargo-deny`.\n  - offer the complete corresponding source: attach a `cargo vendor` source tarball (our code at the tag plus the exact `mupdf-sys` source) to each release.\n- The network clause (§13) doesn't apply to a local CLI, and no Artifex commercial license is needed.\n- A `--no-default-features` build has no MuPDF and can be released as MIT-only.\n\n**Steps**\n- Add an AGPL-3.0 text file to the repo, plus a `THIRD-PARTY-NOTICES` generator.\n- Add a GitHub Actions workflow triggered by `v*` tags, building for:\n  - Linux (x86_64, ideally aarch64)\n  - macOS (x86_64 and aarch64)\n  - Windows (PDF support is untested there; check it, or ship the no-PDF build only)\n- Package each target as tar.gz or zip containing the binary and license files, plus checksums. Attach the vendored source tarball.\n- Optional: an MIT-only `rsvp-nopdf` variant per target.\n- Optional: `[package.metadata.binstall]` so `cargo binstall rsvp` works.\n- README: add an \"Install a prebuilt binary\" section, and explain the AGPL/MIT split in the License section.",
+        "due_date": null,
+        "id": "9bbea250-0eb0-4d68-ae19-193af83b911c",
+        "labels": [],
+        "points": null,
+        "position": 1,
+        "prefix": "RSVP",
+        "priority": "Medium",
+        "sprint_id": null,
+        "sprint_logs": [],
+        "status": "Todo",
+        "title": "Release prebuilt binaries on GitHub",
+        "updated_at": "2026-12-02T08:30:10.260811274Z"
       },
       {
         "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
@@ -1313,7 +1353,7 @@
     ],
     "prefixes": [
       {
-        "card_counter": 44,
+        "card_counter": 46,
         "name": "rsvp",
         "sprint_counter": 0
       }

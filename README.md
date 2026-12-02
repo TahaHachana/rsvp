@@ -30,6 +30,10 @@ for every word.
 
 ## Install
 
+rsvp is installed with Cargo, Rust's package manager, so you need a Rust
+toolchain first. If you don't have one, get it from
+[rustup.rs](https://rustup.rs/). Then:
+
 ```
 cargo install rsvp
 ```
