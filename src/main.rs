@@ -193,6 +193,7 @@ fn main() -> anyhow::Result<()> {
         &mut player,
         &config.theme(cli.theme.as_deref()),
         message,
+        config.context,
     );
     ratatui::restore();
 

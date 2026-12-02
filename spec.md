@@ -226,6 +226,7 @@ Long documents such as books need the reader to know where they are and to jump 
 - **Centre:** the reading line, vertically centred, with the pivot guide marks. Block panels replace it when open.
 - **Top bar (dim):** file name (`stdin` for piped input) and the current section path from the table of contents, e.g. ` rust.pdf · Ch. 3 Ownership › 3.2 Borrowing  (3/12)`. The path lists the last entry of each level above the current unit, and is cut from the left with `…` if it doesn't fit. `(n/total)` is the chapter's position, shown when there are two or more chapters.
 - **Bottom bar:** state on the left (`▶` playing, `‖` paused, the block kind such as `code` in an open block, `peek`, `end`), a progress bar (`━` done, `─` to go), and `42% · 300 wpm · 6m in chapter · 2h 10m left` on the right (without the chapter part when the document has fewer than two chapters, where it would repeat the total, or when it would leave the bar under 10 columns). Progress counts units, like the percentage jump, and reads 100% once the document is finished. Both times are the remaining display time at the current WPM without the ramp; blocks count as zero, since how long they stay open is up to the reader. The `g` prompt and status messages replace the progress bar while showing.
+- **Context lines** (off by default, `c` toggles, `context = true` starts with them on): the text around the current word, in the dim colour, wrapped in a centred column at most 72 wide like peek. The line holding the current word is drawn twice: two rows above the reading line with only the words before it, and two rows below with only the words after it. The rest of each copy is left blank, so both copies keep their columns and the current word's slot is a gap. Earlier lines stack upward and later lines downward. A blank line goes before a paragraph that follows a paragraph or section break, and around headings and blocks, but not between list items. Each paragraph is wrapped from its own start, so a line's breaks don't shift while it is being read. Lines two or more rows out from the current one are drawn fainter. Headings, list cues and block labels appear as text, as in peek. Context lines show with the reading line only: not under an open panel, peek, a chapter card or `lines` mode. The idea comes from rsvp-term.
 - `f` toggles focus mode, which hides both bars; the reader, panel and peek then use the full height, and the `g` prompt and messages show alone on the bottom row.
 - Minimum terminal size is 40×10. Smaller sizes show a resize message with the current and needed size instead of crashing. Rendering is safe at any size, down to 0×0.
 
@@ -245,6 +246,7 @@ Long documents such as books need the reader to know where they are and to jump 
 | `e` | Expand the most recently skipped block (see `skip`) |
 | `b` | On a block, switch its type to the next policy (pause → timed → lines → skip) for this session. The block restarts under the new policy at once, without the cue, and playback resumes if paused |
 | `j` / `k`, `h` / `l` | Scroll inside a block panel |
+| `c` | Context lines above and below the reading line |
 | `f` | Focus mode |
 | `?` | Help overlay: every key in a centred box over the current screen. It pauses playback (and a `timed` block's countdown) while open; only `?`, `Esc` and quitting work, and closing it resumes playback if opening it paused it. On a short terminal the last row says more keys didn't fit |
 | `Esc` | Close the help overlay or peek, or cancel the `g` prompt; does nothing otherwise |
@@ -282,6 +284,7 @@ ramp_words = 5
 split_long_words = false
 block_cue = true
 chapter_pause = true   # stop on a card at each new chapter
+context = false        # start with context lines on
 
 [timing]
 short_word = 0.9       # length factor, 1–3 letters
@@ -395,4 +398,5 @@ The rsvp source is MIT-licensed. PDF support uses MuPDF (`mupdf` crate), which i
 ### Decisions on former open questions
 
 - **Binary name:** `rsvp`. It matches the repository and is free on crates.io, so `cargo install rsvp` would work if published.
+- **Ideas from rsvp-term not taken up yet:** a left gutter showing the kind of text (`#`, `>`, `|`); GitHub callouts (`> [!NOTE]`) read as a labelled quote rather than the word `[!NOTE]`; EPUB input, which is still a v1 non-goal.
 - **`lines` for short blocks:** not the default. Every block type keeps its configured policy whatever its length, so behaviour stays predictable. Short code can still play line by line with `--code lines`, `code = "lines"` in the config, or `b`. Worth revisiting after reading real documents.

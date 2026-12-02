@@ -26,6 +26,8 @@ pub struct Config {
     pub block_cue: bool,
     /// Pause at the start of each new chapter.
     pub chapter_pause: bool,
+    /// Show context lines around the reading line at startup.
+    pub context: bool,
     pub timing: Timing,
     pub blocks: BlockSettings,
     pub theme: ThemeConfig,
@@ -39,6 +41,7 @@ impl Default for Config {
             split_long_words: false,
             block_cue: true,
             chapter_pause: true,
+            context: false,
             timing: Timing::default(),
             blocks: BlockSettings::default(),
             theme: ThemeConfig::default(),
@@ -327,6 +330,12 @@ accent = "red"
                 .unwrap()
                 .chapter_pause
         );
+    }
+
+    #[test]
+    fn context_defaults_off_and_can_be_turned_on() {
+        assert!(!Config::default().context);
+        assert!(Config::parse("context = true").unwrap().context);
     }
 
     fn error(text: &str) -> String {
