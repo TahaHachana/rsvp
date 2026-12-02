@@ -1,11 +1,13 @@
 # Changelog
 
-## Unreleased
+## 0.3.0 (2026-12-02)
 
 - `c` shows context lines: the text you've just read, faint, above the
   word, and the text coming next below it, so you can see where you are
   in the passage without pausing. Off by default; `context = true` in the
   config turns it on at startup.
+- The README's install section says `cargo install` needs a Rust
+  toolchain and points to rustup.rs.
 
 ## 0.2.1 (2026-12-01)
 
