@@ -1,8 +1,8 @@
 {
   "version": 18,
   "metadata": {
-    "instance_id": "bd86f612-0868-4f18-bbfa-bf4116866c28",
-    "saved_at": "2026-12-02T15:36:50.474484914Z",
+    "instance_id": "f01ec9da-5ffc-4bbc-8e33-da1a7a962bb3",
+    "saved_at": "2026-12-03T05:50:23.619113882Z",
     "writer_version": "0.13.1",
     "writer_commit": "31c784413e00e53dcedce69f3b1d89e34d6db22d"
   },
@@ -74,6 +74,26 @@
       },
       {
         "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
+        "card_number": 47,
+        "column_id": "4b466377-7407-4627-a464-6ff83657f01b",
+        "completed_at": null,
+        "created_at": "2026-12-02T15:36:50.474364271Z",
+        "description": "Some tagged PDFs wrap a whole paragraph in a marked-content span whose `/ActualText` is only a short label. MuPDF honours `/ActualText` by default and replaces the paragraph with that label, so rsvp silently drops the text.\n\n**Example:** *Magical Haskell* (Adobe PDF Library 10.0.1, tagged). On page 35 the paragraph that opens \"How FunTypical!\" (\"First, we are going to need strings…\") comes out as just `1-10`, from \"shown in Figure 1-10\". A TOC jump to that section lands on the heading and then goes straight to the GHCi listing. Across the book about 5,000 of 100,000 words are lost on 66 pages: page 33 gives 13 words instead of 174, page 184 gives 19 instead of 195. poppler's `pdftotext` extracts all of it.\n\n**Why not always ignore ActualText:** `TextPageFlags::IGNORE_ACTUALTEXT` brings the text back, but breaks correct uses of ActualText. In the same book the small-caps running header becomes \"CHapTer 1 WIzardS, TypeS…\", and small-caps or ligature text in the body would be garbled the same way.\n\n**Safer fix (in `extract`, `src/parse/pdf.rs`)**\n- Build each page's text page twice: once by default and once with `IGNORE_ACTUALTEXT`.\n- Compare them per region (block bounds or line positions). Where the default version has much less text than the ignore version, for example a short replacement covering an area where the ignore version has full lines, use the ignore version's lines. Everywhere else keep the default lines.\n- Pick the threshold so normal ActualText (ligatures, small caps, drop caps, which are roughly the same length) keeps the default version.\n- To save work, only build the second version for pages whose default extraction looks suspicious, or measure the cost of always building both on a 400-page book.\n\n**Tests**\n- Hand-made `Line` sets can't cover this because it happens inside MuPDF. Add a small fixture PDF with (a) a paragraph inside a span whose `/ActualText` is a short label, and (b) a correct small-caps `/ActualText` span. Assert that (a) gives the full paragraph and (b) keeps the ActualText.\n- Check against *Magical Haskell*: the word count should be close to the ignore-ActualText count (~100k), and the running headers should still be removed.\n\n**Spec:** add the rule to spec › PDF heuristics and to the module docs in `pdf.rs`.\n\n**Optional:** check the page's raw content stream to confirm the tagging really is malformed and not nested in a way MuPDF mishandles. If it's MuPDF's fault, report it upstream.\n\n---\n\n**Findings (2026-12-03)**\n- **Real cause:** the content stream is well formed (45 BDC/BMC, 45 EMC). In the structure tree, each body line's element (`/Text_flush`) has an empty `/ActualText ()`. MuPDF applies structure-tree ActualText to the MCIDs those elements own, so the lines vanish. The `1-10` is a `/Link` element with no ActualText, so only it survives (on page 33, only the links `1-8` and `1-9`). poppler ignores structure-tree ActualText. The book's tagging is broken and MuPDF follows the spec, so there's nothing to report upstream.\n- **Fix:** each page is read both ways and compared per block. A block missing ≥ 20 visible characters and ≥ 25% of its own uses the ignore-ActualText reading. Costs about 0.3 ms/page, so both readings are always built.\n- **Fixture:** `actualtext.pdf` covers the structure-tree case (empty ActualText with a link inside), the inline short-label span, and correct small caps.\n- **Magical Haskell:** 95,056 → 99,852 words extracted (ignore-only: 100,088). Pages 33, 35 and 184 match the ignore counts exactly. Words reaching the reader went from 76,544 to 81,262. No garbled small-caps headers in the output.\n- **Separate issue (already there before the fix, not changed by it):** 146 lines in the book contain control characters. E.g. \"How FunTypical!\" is preceded by U+0007, from an inline `/ActualText` span over a decorative glyph.",
+        "due_date": null,
+        "id": "cedc6253-a02d-4112-9788-0c5022d05dc8",
+        "labels": [],
+        "points": null,
+        "position": 0,
+        "prefix": "RSVP",
+        "priority": "High",
+        "sprint_id": null,
+        "sprint_logs": [],
+        "status": "InProgress",
+        "title": "Recover PDF text hidden by bad /ActualText spans",
+        "updated_at": "2026-12-03T05:37:07.670034785Z"
+      },
+      {
+        "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
         "card_number": 3,
         "column_id": "f19ac126-fdbe-4745-a184-62d86e322fd1",
         "completed_at": "2026-11-30T19:58:09.084255563Z",
@@ -138,23 +158,25 @@
       },
       {
         "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
-        "card_number": 47,
+        "card_number": 48,
         "column_id": "11beafe1-86a6-47bf-a5b9-ebc89e2f83d7",
         "completed_at": null,
-        "created_at": "2026-12-02T15:36:50.474364271Z",
-        "description": "Some tagged PDFs wrap a whole paragraph in a marked-content span whose `/ActualText` is only a short label. MuPDF honours `/ActualText` by default and replaces the paragraph with that label, so rsvp silently drops the text.\n\n**Example:** *Magical Haskell* (Adobe PDF Library 10.0.1, tagged). On page 35 the paragraph that opens \"How FunTypical!\" (\"First, we are going to need strings…\") comes out as just `1-10`, from \"shown in Figure 1-10\". A TOC jump to that section lands on the heading and then goes straight to the GHCi listing. Across the book about 5,000 of 100,000 words are lost on 66 pages: page 33 gives 13 words instead of 174, page 184 gives 19 instead of 195. poppler's `pdftotext` extracts all of it.\n\n**Why not always ignore ActualText:** `TextPageFlags::IGNORE_ACTUALTEXT` brings the text back, but breaks correct uses of ActualText. In the same book the small-caps running header becomes \"CHapTer 1 WIzardS, TypeS…\", and small-caps or ligature text in the body would be garbled the same way.\n\n**Safer fix (in `extract`, `src/parse/pdf.rs`)**\n- Build each page's text page twice: once by default and once with `IGNORE_ACTUALTEXT`.\n- Compare them per region (block bounds or line positions). Where the default version has much less text than the ignore version, for example a short replacement covering an area where the ignore version has full lines, use the ignore version's lines. Everywhere else keep the default lines.\n- Pick the threshold so normal ActualText (ligatures, small caps, drop caps, which are roughly the same length) keeps the default version.\n- To save work, only build the second version for pages whose default extraction looks suspicious, or measure the cost of always building both on a 400-page book.\n\n**Tests**\n- Hand-made `Line` sets can't cover this because it happens inside MuPDF. Add a small fixture PDF with (a) a paragraph inside a span whose `/ActualText` is a short label, and (b) a correct small-caps `/ActualText` span. Assert that (a) gives the full paragraph and (b) keeps the ActualText.\n- Check against *Magical Haskell*: the word count should be close to the ignore-ActualText count (~100k), and the running headers should still be removed.\n\n**Spec:** add the rule to spec › PDF heuristics and to the module docs in `pdf.rs`.\n\n**Optional:** check the page's raw content stream to confirm the tagging really is malformed and not nested in a way MuPDF mishandles. If it's MuPDF's fault, report it upstream.",
+        "created_at": "2026-12-03T05:50:23.618991776Z",
+        "description": "Some PDFs put control characters into the extracted text, and rsvp passes them through to the reader.\n\n**Example:** *Magical Haskell* (Adobe PDF Library 10.0.1, tagged). 146 lines of the parsed output contain C0 control characters. The heading \"How FunTypical!\" on page 35 comes out as `\\u{7}How FunTypical!`. The source is an inline `/Span << /ActualText <FEFF0007> >> BDC` around a decorative space glyph before the heading. Another span on the same page uses U+2002 (en space), which is harmless.\n\nThis was already happening before RSVP-47 and is not changed by it: the count is 146 lines before and after.\n\n**Fix ideas**\n- Drop C0/C1 control characters (other than tab and newline) from `Line::text` in `extract` (`src/parse/pdf.rs`), or more generally in `normalize`, so plain-text and Markdown inputs are covered too.\n- Check what such characters do in the reader and context lines today. A raw BEL in a terminal UI could be drawn as nothing or upset width calculations.\n\n**Tests**\n- A unit test for the stripping rule.\n- Extend `actualtext.pdf` (`tests/fixtures/make_sample_pdf.py`) with a span whose ActualText is U+0007 before a heading, and assert the heading text is clean.\n- Check *Magical Haskell*: no control characters left in the parsed output.\n\n**Spec:** add the rule to spec › PDF heuristics (or to normalization, if done there).",
         "due_date": null,
-        "id": "cedc6253-a02d-4112-9788-0c5022d05dc8",
-        "labels": [],
+        "id": "2cf6639a-80c2-4d7d-89b6-ef4aad3564a1",
+        "labels": [
+          "bug"
+        ],
         "points": null,
         "position": 2,
         "prefix": "RSVP",
-        "priority": "High",
+        "priority": "Medium",
         "sprint_id": null,
         "sprint_logs": [],
         "status": "Todo",
-        "title": "Recover PDF text hidden by bad /ActualText spans",
-        "updated_at": "2026-12-02T15:36:50.474364271Z"
+        "title": "Strip control characters from PDF text",
+        "updated_at": "2026-12-03T05:50:23.618991776Z"
       },
       {
         "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
@@ -1373,7 +1395,7 @@
     ],
     "prefixes": [
       {
-        "card_counter": 47,
+        "card_counter": 48,
         "name": "rsvp",
         "sprint_counter": 0
       }
