@@ -139,3 +139,37 @@ fn pdf_without_bookmarks_uses_its_headings() {
     let titles: Vec<(u8, &str)> = toc.iter().map(|(l, t, _)| (*l, t.as_str())).collect();
     assert_eq!(titles, [(1, "Getting Started"), (2, "Timing")]);
 }
+
+/// Paragraphs hidden by `/ActualText` come back: one whose structure
+/// elements have an empty ActualText (all but a link in it), and one in a
+/// span whose ActualText is a short label. A correct ActualText (small caps
+/// spelled out) is kept.
+#[cfg(feature = "pdf")]
+#[test]
+fn pdf_text_hidden_by_bad_actualtext_is_recovered() {
+    use rsvp::model::Unit;
+    let doc = load(
+        &Input::File(fixture("actualtext.pdf")),
+        None,
+        &NormalizeOptions::default(),
+    )
+    .unwrap();
+    let text: Vec<String> = doc
+        .units
+        .iter()
+        .filter_map(|u| match u {
+            Unit::Word(w) => Some(w.text.clone()),
+            Unit::Heading { text, .. } => Some(format!("# {text}")),
+            Unit::Break(_) => Some("|".to_owned()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        text.join(" "),
+        "# Fun Types | This paragraph is tagged so that only the link Figure 1-9 would \
+         survive without the fix. | \
+         First we are going to need strings, as shown in Figure 1-10, and then a way to \
+         print them on the screen so that we can see what our program is doing at each step. | \
+         The word Haskell keeps its spelling, and this last paragraph is here too."
+    );
+}

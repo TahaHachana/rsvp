@@ -1,0 +1,80 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Times-Roman >>
+endobj
+2 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>
+endobj
+4 0 obj
+<< /Length 903 >>
+stream
+BT /F1 9 Tf 300.0 40.0 Td (1) Tj ET
+BT /F2 18 Tf 72.0 700.0 Td (Fun Types) Tj ET
+/Span << /MCID 0 >> BDC
+BT /F1 11 Tf 72.0 670.0 Td (This paragraph is tagged so that only the link) Tj ET
+EMC
+/Span << /MCID 1 >> BDC
+BT /F1 11 Tf 72.0 656.0 Td (Figure 1-9) Tj ET
+EMC
+/Span << /MCID 2 >> BDC
+BT /F1 11 Tf 122.0 656.0 Td (would survive without the fix.) Tj ET
+EMC
+/Span << /ActualText (1-10) >> BDC
+BT /F1 11 Tf 72.0 628.0 Td (First we are going to need strings, as shown in Figure) Tj ET
+BT /F1 11 Tf 72.0 614.0 Td (1-10, and then a way to print them on the screen so) Tj ET
+BT /F1 11 Tf 72.0 600.0 Td (that we can see what our program is doing at each step.) Tj ET
+EMC
+BT /F1 11 Tf 72.0 572.0 Td (The word) Tj ET
+/Span << /ActualText (Haskell) >> BDC
+BT /F1 11 Tf 120.0 572.0 Td (H) Tj /F1 8 Tf (ASKELL) Tj ET
+EMC
+BT /F1 11 Tf 72.0 558.0 Td (keeps its spelling, and this last paragraph is here too.) Tj ET
+endstream
+endobj
+5 0 obj
+<< /Type /Page /Parent 6 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 1 0 R /F2 2 0 R /F3 3 0 R >> >> /Contents 4 0 R /StructParents 0 >>
+endobj
+6 0 obj
+<< /Type /Pages /Kids [5 0 R] /Count 1 >>
+endobj
+7 0 obj
+<< /Type /StructTreeRoot /K [9 0 R 10 0 R 11 0 R] /ParentTree 8 0 R >>
+endobj
+8 0 obj
+<< /Nums [0 [9 0 R 10 0 R 11 0 R]] >>
+endobj
+9 0 obj
+<< /Type /StructElem /S /P /P 7 0 R /Pg 5 0 R /K 0 /ActualText () >>
+endobj
+10 0 obj
+<< /Type /StructElem /S /Link /P 7 0 R /Pg 5 0 R /K 1 >>
+endobj
+11 0 obj
+<< /Type /StructElem /S /P /P 7 0 R /Pg 5 0 R /K 2 /ActualText () >>
+endobj
+12 0 obj
+<< /Type /Catalog /Pages 6 0 R /StructTreeRoot 7 0 R /MarkInfo << /Marked true >> >>
+endobj
+xref
+0 13
+0000000000 65535 f 
+0000000009 00000 n 
+0000000081 00000 n 
+0000000156 00000 n 
+0000000224 00000 n 
+0000001178 00000 n 
+0000001341 00000 n 
+0000001398 00000 n 
+0000001484 00000 n 
+0000001537 00000 n 
+0000001621 00000 n 
+0000001694 00000 n 
+0000001779 00000 n 
+trailer
+<< /Size 13 /Root 12 0 R >>
+startxref
+1880
+%%EOF
