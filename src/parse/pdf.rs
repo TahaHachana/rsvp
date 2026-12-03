@@ -4,7 +4,11 @@
 //!
 //! 1. [`extract`] uses MuPDF to turn each page into [`Line`]s: text plus the
 //!    position, font size, font name and monospace/bold flags of its first
-//!    character. This is the only MuPDF-specific code.
+//!    character. This is the only MuPDF-specific code. Each page is read
+//!    twice, honouring `/ActualText` and ignoring it: where a block lost
+//!    most of its text to ActualText (malformed tagging, such as an empty
+//!    ActualText on a paragraph's structure elements), the ignoring
+//!    reading is used there.
 //! 2. [`units`] turns lines into units with plain heuristics, so it can be
 //!    tested with hand-made lines.
 //!
@@ -30,7 +34,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use mupdf::{DestinationKind, Document, Outline, TextPageFlags};
+use mupdf::{DestinationKind, Document, Outline, Rect, TextLine, TextPage, TextPageFlags};
 
 use crate::model::{Block, BreakKind, InlineStyle, ParseError, Section, Unit};
 use crate::normalize::{self, NormalizeOptions};
@@ -61,6 +65,13 @@ const HEADING_MIN_STEP: f32 = 1.0;
 /// A paragraph this far (in points) above a bookmark's top still counts as
 /// at it, for rounding.
 const TOP_SLACK: f32 = 2.0;
+
+/// A text block counts as hidden by a bad `/ActualText` when at least this
+/// many visible characters are missing from it, and at least
+/// [`HIDDEN_MIN_SHARE`] of them. Correct ActualText (small caps, ligatures,
+/// drop caps) changes the length by a few characters at most.
+const HIDDEN_MIN_CHARS: usize = 20;
+const HIDDEN_MIN_SHARE: f32 = 0.25;
 
 /// Font names that mean monospace even without the fixed-pitch flag.
 const MONO_NAMES: [&str; 5] = ["mono", "courier", "consolas", "menlo", "code"];
@@ -124,6 +135,9 @@ pub fn parse(bytes: &[u8], opts: &NormalizeOptions) -> Result<Parsed, ParseError
 
 /// Reads every page's lines with MuPDF, in MuPDF's reading order, and the
 /// bookmarks. A broken outline only means no bookmarks.
+///
+/// Each page is read twice: honouring `/ActualText` and ignoring it, and
+/// [`recover_hidden_text`] combines the two.
 pub fn extract(bytes: &[u8]) -> Result<(Vec<Line>, Vec<Bookmark>), ParseError> {
     let pdf_error = |e: mupdf::Error| ParseError::Pdf(e.to_string());
     let doc = Document::from_bytes(bytes, "application/pdf").map_err(pdf_error)?;
@@ -133,46 +147,164 @@ pub fn extract(bytes: &[u8]) -> Result<(Vec<Line>, Vec<Bookmark>), ParseError> {
     for (page_index, page) in doc.pages().map_err(pdf_error)?.enumerate() {
         let page = page.map_err(pdf_error)?;
         let page_height = page.bounds().map_err(pdf_error)?.y1;
-        let text_page = page
-            .to_text_page(TextPageFlags::PRESERVE_WHITESPACE)
-            .map_err(pdf_error)?;
-        for block in text_page.blocks() {
-            for line in block.lines() {
-                let chars: Vec<_> = line.chars().collect();
-                let Some(first) = chars
-                    .iter()
-                    .find(|c| c.char().is_some_and(|c| !c.is_whitespace()))
-                else {
-                    continue;
-                };
-                let text: String = chars.iter().filter_map(|c| c.char()).collect();
-                let font = first.font();
-                let quad = first.quad();
-                lines.push(Line {
-                    page: page_index,
-                    text: text.trim_end().to_owned(),
-                    x: first.origin().x,
-                    y: first.origin().y,
-                    size: first.size(),
-                    font: font
-                        .as_ref()
-                        .map(|f| f.name().to_owned())
-                        .unwrap_or_default(),
-                    monospaced: chars
-                        .iter()
-                        .filter(|c| c.char().is_some_and(|c| !c.is_whitespace()))
-                        .all(|c| {
-                            c.font()
-                                .is_some_and(|f| is_monospace_font(f.name(), f.is_monospaced()))
-                        }),
-                    bold: font.as_ref().is_some_and(|f| f.is_bold()),
-                    char_width: (quad.ur.x - quad.ul.x).abs(),
-                    page_height,
-                });
-            }
-        }
+        let read = |flags| -> Result<Vec<TextRegion>, ParseError> {
+            let text_page = page.to_text_page(flags).map_err(pdf_error)?;
+            Ok(regions(&text_page, page_index, page_height))
+        };
+        let actual = read(TextPageFlags::PRESERVE_WHITESPACE)?;
+        let drawn = read(TextPageFlags::PRESERVE_WHITESPACE | TextPageFlags::IGNORE_ACTUALTEXT)?;
+        lines.extend(recover_hidden_text(actual, drawn));
     }
     Ok((lines, bookmarks))
+}
+
+/// A MuPDF text block: its bounds, and its lines with their bounds.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TextRegion {
+    pub bounds: Rect,
+    pub lines: Vec<(Rect, Line)>,
+}
+
+/// A text page's blocks as [`TextRegion`]s. Lines with no visible
+/// character are skipped.
+fn regions(text_page: &TextPage, page: usize, page_height: f32) -> Vec<TextRegion> {
+    text_page
+        .blocks()
+        .map(|block| TextRegion {
+            bounds: block.bounds(),
+            lines: block
+                .lines()
+                .filter_map(|line| Some((line.bounds(), to_line(&line, page, page_height)?)))
+                .collect(),
+        })
+        .filter(|r| !r.lines.is_empty())
+        .collect()
+}
+
+fn to_line(line: &TextLine, page: usize, page_height: f32) -> Option<Line> {
+    let chars: Vec<_> = line.chars().collect();
+    let first = chars
+        .iter()
+        .find(|c| c.char().is_some_and(|c| !c.is_whitespace()))?;
+    let text: String = chars.iter().filter_map(|c| c.char()).collect();
+    let font = first.font();
+    let quad = first.quad();
+    Some(Line {
+        page,
+        text: text.trim_end().to_owned(),
+        x: first.origin().x,
+        y: first.origin().y,
+        size: first.size(),
+        font: font
+            .as_ref()
+            .map(|f| f.name().to_owned())
+            .unwrap_or_default(),
+        monospaced: chars
+            .iter()
+            .filter(|c| c.char().is_some_and(|c| !c.is_whitespace()))
+            .all(|c| {
+                c.font()
+                    .is_some_and(|f| is_monospace_font(f.name(), f.is_monospaced()))
+            }),
+        bold: font.as_ref().is_some_and(|f| f.is_bold()),
+        char_width: (quad.ur.x - quad.ul.x).abs(),
+        page_height,
+    })
+}
+
+/// Puts back text that a malformed `/ActualText` hid, given one page read
+/// honouring ActualText (`actual`) and ignoring it (`drawn`).
+///
+/// ActualText is meant to replace glyphs with their real spelling (small
+/// caps, ligatures, drop caps), which keeps the length about the same. Some
+/// tagged PDFs misuse it and hide whole paragraphs: an empty ActualText on
+/// the structure elements that own a paragraph's lines (MuPDF applies
+/// those too), or a span around a paragraph whose ActualText is a short
+/// label. So each `drawn` block is
+/// compared with the `actual` lines that fall in it: if at least
+/// [`HIDDEN_MIN_CHARS`] visible characters and [`HIDDEN_MIN_SHARE`] of the
+/// block are missing, the drawn lines are used there. If no block is, the
+/// page is the `actual` reading unchanged.
+pub fn recover_hidden_text(actual: Vec<TextRegion>, drawn: Vec<TextRegion>) -> Vec<Line> {
+    let actual: Vec<(Rect, Line)> = actual.into_iter().flat_map(|r| r.lines).collect();
+    // Each actual line goes to the drawn block it overlaps most, or failing
+    // that the nearest one.
+    let owner: Vec<Option<usize>> = actual
+        .iter()
+        .map(|(bounds, _)| {
+            let key = |i: usize| {
+                (
+                    -overlap(bounds, &drawn[i].bounds),
+                    distance(bounds, &drawn[i].bounds),
+                )
+            };
+            (0..drawn.len()).min_by(|&a, &b| {
+                let ((oa, da), (ob, db)) = (key(a), key(b));
+                oa.total_cmp(&ob).then(da.total_cmp(&db))
+            })
+        })
+        .collect();
+    let hidden: Vec<bool> = drawn
+        .iter()
+        .enumerate()
+        .map(|(i, region)| {
+            let drawn_chars: usize = region
+                .lines
+                .iter()
+                .map(|(_, l)| visible_chars(&l.text))
+                .sum();
+            let actual_chars: usize = actual
+                .iter()
+                .zip(&owner)
+                .filter(|(_, o)| **o == Some(i))
+                .map(|((_, l), _)| visible_chars(&l.text))
+                .sum();
+            let missing = drawn_chars.saturating_sub(actual_chars);
+            missing >= HIDDEN_MIN_CHARS && missing as f32 >= HIDDEN_MIN_SHARE * drawn_chars as f32
+        })
+        .collect();
+    if !hidden.contains(&true) {
+        return actual.into_iter().map(|(_, l)| l).collect();
+    }
+    // Drawn blocks give the order; each keeps its actual lines unless its
+    // text was hidden. Actual lines that belong to no block (only when
+    // nothing was drawn, which can't happen here) are dropped.
+    let mut by_block: Vec<Vec<Line>> = vec![Vec::new(); drawn.len()];
+    for ((_, line), o) in actual.into_iter().zip(owner) {
+        if let Some(i) = o {
+            by_block[i].push(line);
+        }
+    }
+    drawn
+        .into_iter()
+        .zip(by_block)
+        .zip(hidden)
+        .flat_map(|((region, actual), hidden)| {
+            if hidden {
+                region.lines.into_iter().map(|(_, l)| l).collect()
+            } else {
+                actual
+            }
+        })
+        .collect()
+}
+
+/// The area two rectangles share.
+fn overlap(a: &Rect, b: &Rect) -> f32 {
+    let w = a.x1.min(b.x1) - a.x0.max(b.x0);
+    let h = a.y1.min(b.y1) - a.y0.max(b.y0);
+    w.max(0.0) * h.max(0.0)
+}
+
+/// The gap between two rectangles, 0 if they touch.
+fn distance(a: &Rect, b: &Rect) -> f32 {
+    let dx = (b.x0 - a.x1).max(a.x0 - b.x1).max(0.0);
+    let dy = (b.y0 - a.y1).max(a.y0 - b.y1).max(0.0);
+    dx.hypot(dy)
+}
+
+fn visible_chars(text: &str) -> usize {
+    text.chars().filter(|c| !c.is_whitespace()).count()
 }
 
 /// Flattens an outline depth-first into bookmarks, level 1 at the top
@@ -964,5 +1096,103 @@ mod tests {
             parse(b"", &NormalizeOptions::default()),
             Err(ParseError::Pdf(_))
         ));
+    }
+
+    /// A block of lines 14 pt apart from baseline `y`, 300 pt wide, with
+    /// each line's box one size tall above its baseline.
+    fn region(y: f32, texts: &[&str]) -> TextRegion {
+        let rect = |y0, y1| Rect {
+            x0: 72.0,
+            y0,
+            x1: 372.0,
+            y1,
+        };
+        let lines: Vec<(Rect, Line)> = texts
+            .iter()
+            .enumerate()
+            .map(|(i, t)| {
+                let base = y + 14.0 * i as f32;
+                (rect(base - 11.0, base), line(base, t))
+            })
+            .collect();
+        TextRegion {
+            bounds: rect(y - 11.0, y + 14.0 * (texts.len() - 1) as f32),
+            lines,
+        }
+    }
+
+    fn recovered(actual: Vec<TextRegion>, drawn: Vec<TextRegion>) -> Vec<String> {
+        recover_hidden_text(actual, drawn)
+            .into_iter()
+            .map(|l| l.text)
+            .collect()
+    }
+
+    const PARAGRAPH: [&str; 3] = [
+        "First we are going to need strings, as shown in Figure",
+        "1-10, and then a way to print them on the screen so",
+        "that we can see what our program is doing at each step.",
+    ];
+
+    #[test]
+    fn a_paragraph_hidden_behind_a_short_label_is_recovered() {
+        let actual = vec![
+            region(100.0, &["The word Haskell is in small caps."]),
+            region(130.0, &["1-10"]),
+            region(190.0, &["The end."]),
+        ];
+        let drawn = vec![
+            region(100.0, &["The word HASKELL is in small caps."]),
+            region(130.0, &PARAGRAPH),
+            region(190.0, &["The end."]),
+        ];
+        let mut expect = vec!["The word Haskell is in small caps."];
+        expect.extend(PARAGRAPH);
+        expect.push("The end.");
+        assert_eq!(recovered(actual, drawn), expect);
+    }
+
+    #[test]
+    fn a_label_drawn_elsewhere_still_counts_against_its_nearest_block() {
+        // The label sits just below the paragraph's block, overlapping none.
+        let actual = vec![region(200.0, &["1-10"])];
+        let drawn = vec![region(130.0, &PARAGRAPH)];
+        assert_eq!(recovered(actual, drawn), PARAGRAPH);
+    }
+
+    #[test]
+    fn correct_actualtext_keeps_the_page_as_read() {
+        // Small caps, a ligature spelled out and a drop cap: about the same
+        // length either way.
+        let actual = vec![
+            region(100.0, &["Chapter One", "The first line of the chapter."]),
+            region(140.0, &["A difficult offer.", "This drop cap."]),
+        ];
+        let drawn = vec![
+            region(100.0, &["CHAPTER ONE", "The first line of the chapter."]),
+            region(140.0, &["A di\u{fb03}cult o\u{fb00}er.", "T his drop cap."]),
+        ];
+        assert_eq!(
+            recovered(actual, drawn),
+            [
+                "Chapter One",
+                "The first line of the chapter.",
+                "A difficult offer.",
+                "This drop cap."
+            ]
+        );
+    }
+
+    #[test]
+    fn small_losses_are_not_hidden_text() {
+        // 19 characters missing: under the minimum.
+        let actual = vec![region(100.0, &["x"])];
+        let drawn = vec![region(100.0, &["abcdefghijklmnopqrst"])];
+        assert_eq!(recovered(actual, drawn), ["x"]);
+        // 20 missing but only a fifth of a long block: under the share.
+        let long = "a".repeat(100);
+        let actual = vec![region(100.0, &[&long[..80]])];
+        let drawn = vec![region(100.0, &[&long])];
+        assert_eq!(recovered(actual, drawn), [&long[..80]]);
     }
 }

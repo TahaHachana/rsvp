@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- PDFs whose tagging hides paragraphs with `/ActualText` (for example an
+  empty ActualText on each line, leaving only a figure link like `1-10`)
+  now read the whole paragraph. Correct ActualText, such as small caps and
+  ligatures, is still used.
+
 ## 0.3.0 (2026-12-02)
 
 - `c` shows context lines: the text you've just read, faint, above the

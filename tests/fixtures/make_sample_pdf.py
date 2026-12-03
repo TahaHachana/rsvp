@@ -12,6 +12,12 @@ real PDF generators lay out code. blank.pdf has a drawing and no text,
 like a scanned page, for the "needs OCR" error. book.pdf has bookmarks
 (an outline) nested two deep, one pointing mid-page, for the table of
 contents; one bookmark's wording differs from its printed heading.
+actualtext.pdf has /ActualText that hides text, as malformed tagged PDFs
+do: a paragraph whose structure elements have an empty ActualText, except
+for a link inside it (so only the link's text would survive), and a
+paragraph in a marked-content span whose ActualText is only a short label.
+It also has a word in small caps whose ActualText is its correct spelling,
+which must be kept.
 """
 
 import pathlib
@@ -131,6 +137,55 @@ BOOK_OUTLINE = [
 ]
 
 
+def span(actual, ops):
+    """Wraps content ops in a marked-content span with /ActualText."""
+    return [f"/Span << /ActualText ({esc(actual)}) >> BDC", *ops, "EMC"]
+
+
+def tagged(mcid, ops):
+    """Wraps content ops in a marked-content span owned by structure
+    element number mcid."""
+    return [f"/Span << /MCID {mcid} >> BDC", *ops, "EMC"]
+
+
+def small_caps(x, y, word):
+    """A word in fake small caps: its first letter at 11 pt, the rest
+    capitals at 8 pt, as one text object."""
+    return (
+        f"BT /F1 11 Tf {x:.1f} {y:.1f} Td ({esc(word[0].upper())}) Tj "
+        f"/F1 8 Tf ({esc(word[1:].upper())}) Tj ET"
+    )
+
+
+# One page, so no running header; the lone page number is still dropped.
+ACTUALTEXT = [
+    "\n".join([
+        line("F1", 9, 300, 40, "1"),
+        line("F2", 18, 72, 700, "Fun Types"),
+        # Malformed: each line's structure element has an empty
+        # ActualText; only the link (MCID 1) has none.
+        *tagged(0, [line("F1", 11, 72, 670, "This paragraph is tagged so that only the link")]),
+        *tagged(1, [line("F1", 11, 72, 656, "Figure 1-9")]),
+        *tagged(2, [line("F1", 11, 122, 656, "would survive without the fix.")]),
+        # Malformed: the ActualText is a figure label, not the paragraph.
+        *span("1-10", body(628, [
+            "First we are going to need strings, as shown in Figure",
+            "1-10, and then a way to print them on the screen so",
+            "that we can see what our program is doing at each step.",
+        ])),
+        *body(572, ["The word"]),
+        # Correct: small caps whose ActualText is the real spelling.
+        *span("Haskell", [small_caps(120, 572, "haskell")]),
+        *body(558, [
+            "keeps its spelling, and this last paragraph is here too.",
+        ]),
+    ]),
+]
+
+# The structure elements that own ACTUALTEXT's MCIDs.
+ACTUALTEXT_STRUCTURE = [("P", ""), ("Link", None), ("P", "")]
+
+
 def outline_objects(root_id, page_ids, outline):
     """Bodies for an outline root at root_id and its entries after it."""
     entries = {}
@@ -169,7 +224,9 @@ def outline_objects(root_id, page_ids, outline):
     return bodies
 
 
-def build(contents, outline=None):
+def build(contents, outline=None, structure=None):
+    """structure, if given, is a structure tree for the first page: one
+    (tag, ActualText or None) per MCID, each its own element."""
     objects = []
 
     def add(body):
@@ -186,7 +243,9 @@ def build(contents, outline=None):
         content_id = add(f"<< /Length {len(data)} >>\nstream\n{content}\nendstream")
         page_ids.append(add(
             f"<< /Type /Page /Parent {pages_id} 0 R /MediaBox [0 0 612 792] "
-            f"/Resources {resources} /Contents {content_id} 0 R >>"
+            f"/Resources {resources} /Contents {content_id} 0 R"
+            + (" /StructParents 0" if structure and not page_ids else "")
+            + " >>"
         ))
     kids = " ".join(f"{i} 0 R" for i in page_ids)
     assert add(f"<< /Type /Pages /Kids [{kids}] /Count {len(page_ids)} >>") == pages_id
@@ -196,7 +255,18 @@ def build(contents, outline=None):
         for offset, obj in enumerate(outline_objects(root_id, page_ids, outline)):
             assert add(obj) == root_id + offset
         outlines = f" /Outlines {root_id} 0 R"
-    catalog_id = add(f"<< /Type /Catalog /Pages {pages_id} 0 R{outlines} >>")
+    tagging = ""
+    if structure:
+        root_id = len(objects) + 1
+        elems = range(root_id + 2, root_id + 2 + len(structure))
+        refs = " ".join(f"{i} 0 R" for i in elems)
+        assert add(f"<< /Type /StructTreeRoot /K [{refs}] /ParentTree {root_id + 1} 0 R >>") == root_id
+        add(f"<< /Nums [0 [{refs}]] >>")
+        for mcid, (tag, actual) in enumerate(structure):
+            extra = "" if actual is None else f" /ActualText ({esc(actual)})"
+            add(f"<< /Type /StructElem /S /{tag} /P {root_id} 0 R /Pg {page_ids[0]} 0 R /K {mcid}{extra} >>")
+        tagging = f" /StructTreeRoot {root_id} 0 R /MarkInfo << /Marked true >>"
+    catalog_id = add(f"<< /Type /Catalog /Pages {pages_id} 0 R{outlines}{tagging} >>")
 
     out = bytearray(b"%PDF-1.4\n")
     offsets = []
@@ -213,11 +283,12 @@ def build(contents, outline=None):
 
 if __name__ == "__main__":
     fixtures = [
-        ("sample.pdf", [PAGE_1, PAGE_2], None),
-        ("blank.pdf", [BLANK], None),
-        ("book.pdf", BOOK, BOOK_OUTLINE),
+        ("sample.pdf", [PAGE_1, PAGE_2], None, None),
+        ("blank.pdf", [BLANK], None, None),
+        ("book.pdf", BOOK, BOOK_OUTLINE, None),
+        ("actualtext.pdf", ACTUALTEXT, None, ACTUALTEXT_STRUCTURE),
     ]
-    for name, contents, outline in fixtures:
+    for name, contents, outline, structure in fixtures:
         out = HERE / name
-        out.write_bytes(build(contents, outline))
+        out.write_bytes(build(contents, outline, structure))
         print(f"wrote {out} ({out.stat().st_size} bytes)")
