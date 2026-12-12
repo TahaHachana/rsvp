@@ -6,6 +6,9 @@
   empty ActualText on each line, leaving only a figure link like `1-10`)
   now read the whole paragraph. Correct ActualText, such as small caps and
   ligatures, is still used.
+- Inline code keeps its dashes: in `` `a - b` `` or `` `--` `` the dash is
+  now shown instead of dropped, and an em dash inside code no longer splits
+  it into two words.
 
 ## 0.3.0 (2026-12-02)
 

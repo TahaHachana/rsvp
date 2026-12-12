@@ -424,6 +424,20 @@ mod tests {
     }
 
     #[test]
+    fn inline_code_keeps_its_dashes() {
+        let u = parse("try `a - b` or `--` or `x—y`, then stop");
+        assert_eq!(
+            shape(&u),
+            ["try", "a`c", "-`c", "b`c", "or", "--`c", "or", "x—y,`c", "then", "stop"]
+        );
+        assert_eq!(
+            word_at(&u, 1).pause,
+            Pause::None,
+            "no pause before the minus"
+        );
+    }
+
+    #[test]
     fn nested_and_mixed_emphasis() {
         assert_eq!(
             shape(&parse("***both*** and **bold *both***")),

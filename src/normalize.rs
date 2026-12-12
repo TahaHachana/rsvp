@@ -57,13 +57,7 @@ pub fn words_with(
     opts: &NormalizeOptions,
 ) -> Vec<Word> {
     let mut out: Vec<Word> = Vec::new();
-    for token in tokenize(text) {
-        if is_dash(token) {
-            if let Some(prev) = out.last_mut() {
-                prev.pause = prev.pause.max(Pause::Clause);
-            }
-            continue;
-        }
+    for token in tokenize_with(text, |i| style_at(i).code) {
         // `token` is a slice of `text`, so this is its byte offset.
         let start = token.as_ptr() as usize - text.as_ptr() as usize;
         let first_letter = token
@@ -71,6 +65,12 @@ pub fn words_with(
             .find(|(_, c)| c.is_alphanumeric())
             .map_or(0, |(i, _)| i);
         let style = style_at(start + first_letter);
+        if is_dash(token) && !style.code {
+            if let Some(prev) = out.last_mut() {
+                prev.pause = prev.pause.max(Pause::Clause);
+            }
+            continue;
+        }
         if style.code {
             let last = token.char_indices().last().map_or(0, |(i, _)| i);
             let p = if style_at(start + last).code {
@@ -191,16 +191,36 @@ pub fn seek_forward(starts: &[usize], pos: usize) -> Option<usize> {
 /// A word joined to the next by an em dash (`this—that`) is split after the
 /// dash.
 pub fn tokenize(text: &str) -> Vec<&str> {
-    text.split(|c: char| c.is_whitespace() && c != '\u{a0}' && c != '\u{202f}')
+    tokenize_with(text, |_| false)
+}
+
+/// Like [`tokenize`], but an em dash for which `in_code` (given its byte
+/// offset into `text`) is true does not split: inline code is kept as
+/// written.
+fn tokenize_with(text: &str, in_code: impl Fn(usize) -> bool) -> Vec<&str> {
+    let mut out = Vec::new();
+    for token in text
+        .split(|c: char| c.is_whitespace() && c != '\u{a0}' && c != '\u{202f}')
         .filter(|t| !t.is_empty())
-        .flat_map(|t| -> Vec<&str> {
-            if is_url(t) {
-                vec![t]
-            } else {
-                t.split_inclusive('—').collect()
+    {
+        if is_url(token) {
+            out.push(token);
+            continue;
+        }
+        let base = token.as_ptr() as usize - text.as_ptr() as usize;
+        let mut start = 0;
+        for (i, c) in token.char_indices() {
+            if c == '—' && !in_code(base + i) {
+                let end = i + c.len_utf8();
+                out.push(&token[start..end]);
+                start = end;
             }
-        })
-        .collect()
+        }
+        if start < token.len() {
+            out.push(&token[start..]);
+        }
+    }
+    out
 }
 
 fn is_url(token: &str) -> bool {
@@ -533,6 +553,57 @@ mod tests {
         assert_eq!(w[0].pause, Pause::None, "the dot is part of the code");
         assert_eq!(w[1].pause, Pause::Comma, "the comma follows the code");
         assert!(w[0].style.code && w[1].style.code);
+    }
+
+    #[test]
+    fn lone_dashes_in_code_are_kept() {
+        let code = InlineStyle {
+            code: true,
+            ..InlineStyle::default()
+        };
+        let w = words("a - b -- c", code, &NormalizeOptions::default());
+        assert_eq!(texts(&w), ["a", "-", "b", "--", "c"]);
+        assert!(w.iter().all(|w| w.style.code && w.pause == Pause::None));
+    }
+
+    #[test]
+    fn em_dash_in_code_does_not_split() {
+        let code = InlineStyle {
+            code: true,
+            ..InlineStyle::default()
+        };
+        // "x—a—b—y" with only `a—b` as code: the dashes either side split.
+        let text = "x—a—b—y";
+        let code_range = 4..9; // `a—b`
+        let w = words_with(
+            text,
+            |i| {
+                if code_range.contains(&i) {
+                    code
+                } else {
+                    InlineStyle::default()
+                }
+            },
+            &NormalizeOptions::default(),
+        );
+        assert_eq!(texts(&w), ["x—", "a—b—", "y"]);
+        assert!(!w[0].style.code && w[1].style.code && !w[2].style.code);
+    }
+
+    #[test]
+    fn prose_dash_next_to_code_is_still_dropped() {
+        let code = InlineStyle {
+            code: true,
+            ..InlineStyle::default()
+        };
+        // "go - x" with only `x` as code.
+        let w = words_with(
+            "go - x",
+            |i| if i == 5 { code } else { InlineStyle::default() },
+            &NormalizeOptions::default(),
+        );
+        assert_eq!(texts(&w), ["go", "x"]);
+        assert_eq!(w[0].pause, Pause::Clause);
     }
 
     fn md(text: &str) -> Vec<Unit> {

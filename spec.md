@@ -90,7 +90,7 @@ pub struct Document {
 - A word joined to the next by an em dash (`this—that`) splits after the dash: `this—`, `that`. URLs are exempt.
 - A dash standing alone (`word — word`, also `–` or `-`) is not shown. It raises the previous word's pause to at least `Clause`.
 - These abbreviations do not end a sentence: `Mr.` `Mrs.` `Ms.` `Dr.` `vs.` `e.g.` `i.e.` `cf.` (case-insensitive). `etc.` still does, because it often ends one.
-- Inline code is shown exactly as written, with no pause and no splitting.
+- Inline code is shown exactly as written, with no pause and no splitting. The dash rules above do not apply inside it: `` `a - b` `` shows `a`, `-`, `b`, and `` `x—y` `` stays one word. Code is still split on whitespace, one word per token.
 
 ## Input parsers
 
