@@ -2,7 +2,7 @@
   "version": 18,
   "metadata": {
     "instance_id": "dc284c1e-23b4-4f3a-82e8-7b459fc7fc09",
-    "saved_at": "2026-12-12T16:24:10.023593267Z",
+    "saved_at": "2026-12-12T16:40:41.998548449Z",
     "writer_version": "0.13.1",
     "writer_commit": "31c784413e00e53dcedce69f3b1d89e34d6db22d"
   },
@@ -74,6 +74,29 @@
       },
       {
         "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
+        "card_number": 50,
+        "column_id": "4b466377-7407-4627-a464-6ff83657f01b",
+        "completed_at": null,
+        "created_at": "2026-12-12T16:07:10.555602680Z",
+        "description": "Patch release with the text-extraction and tokenizing fixes since 0.3.0. Patch bump: bug fixes only, no new features.\n\n**In this release** (cards labelled `0.3.1`)\n- RSVP-47: Recover PDF text hidden by bad /ActualText spans. Done, already in the Unreleased changelog.\n- RSVP-49: Keep lone dashes inside inline code. PR #16.\n- RSVP-48: Strip control characters from PDF text.\n\n**Not in it:** RSVP-45 (demo GIF) and RSVP-46 (prebuilt binaries) can ship any time without a version bump.\n\n**Steps** (as for 0.3.0, PR #14)\n1. Branch `release/0.3.1`: version 0.3.0 → 0.3.1 in `Cargo.toml` and `Cargo.lock`; the changelog's Unreleased section becomes `0.3.1 (date)`.\n2. Check locally: `cargo fmt --check`, clippy with and without PDF, `cargo test` with and without PDF, `cargo package`, and the tests from the packaged crate.\n3. Open the PR and merge.\n4. After merge: tag `v0.3.1` on main and `cargo publish`.",
+        "due_date": null,
+        "id": "068bd0bb-b7d4-49ca-b1bd-a3462efbb0d3",
+        "labels": [
+          "0.3.1",
+          "release"
+        ],
+        "points": null,
+        "position": 0,
+        "prefix": "RSVP",
+        "priority": "Medium",
+        "sprint_id": null,
+        "sprint_logs": [],
+        "status": "InProgress",
+        "title": "Release 0.3.1",
+        "updated_at": "2026-12-12T16:40:41.998417848Z"
+      },
+      {
+        "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
         "card_number": 3,
         "column_id": "f19ac126-fdbe-4745-a184-62d86e322fd1",
         "completed_at": "2026-11-30T19:58:09.084255563Z",
@@ -138,29 +161,6 @@
       },
       {
         "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
-        "card_number": 48,
-        "column_id": "11beafe1-86a6-47bf-a5b9-ebc89e2f83d7",
-        "completed_at": null,
-        "created_at": "2026-12-03T05:50:23.618991776Z",
-        "description": "Some PDFs put control characters into the extracted text, and rsvp passes them through to the reader.\n\n**Example:** *Magical Haskell* (Adobe PDF Library 10.0.1, tagged). 146 lines of the parsed output contain C0 control characters. The heading \"How FunTypical!\" on page 35 comes out as `\\u{7}How FunTypical!`. The source is an inline `/Span << /ActualText <FEFF0007> >> BDC` around a decorative space glyph before the heading. Another span on the same page uses U+2002 (en space), which is harmless.\n\nThis was already happening before RSVP-47 and is not changed by it: the count is 146 lines before and after.\n\n**Fix ideas**\n- Drop C0/C1 control characters (other than tab and newline) from `Line::text` in `extract` (`src/parse/pdf.rs`), or more generally in `normalize`, so plain-text and Markdown inputs are covered too.\n- Check what such characters do in the reader and context lines today. A raw BEL in a terminal UI could be drawn as nothing or upset width calculations.\n\n**Tests**\n- A unit test for the stripping rule.\n- Extend `actualtext.pdf` (`tests/fixtures/make_sample_pdf.py`) with a span whose ActualText is U+0007 before a heading, and assert the heading text is clean.\n- Check *Magical Haskell*: no control characters left in the parsed output.\n\n**Spec:** add the rule to spec › PDF heuristics (or to normalization, if done there).",
-        "due_date": null,
-        "id": "2cf6639a-80c2-4d7d-89b6-ef4aad3564a1",
-        "labels": [
-          "bug",
-          "0.3.1"
-        ],
-        "points": null,
-        "position": 2,
-        "prefix": "RSVP",
-        "priority": "Medium",
-        "sprint_id": null,
-        "sprint_logs": [],
-        "status": "Todo",
-        "title": "Strip control characters from PDF text",
-        "updated_at": "2026-12-12T16:07:13.639441672Z"
-      },
-      {
-        "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
         "card_number": 5,
         "column_id": "f19ac126-fdbe-4745-a184-62d86e322fd1",
         "completed_at": "2026-12-01T04:28:41.928220206Z",
@@ -202,29 +202,6 @@
         "status": "Done",
         "title": "Timing formula and resume ramp",
         "updated_at": "2026-12-01T04:30:37.580727969Z"
-      },
-      {
-        "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
-        "card_number": 50,
-        "column_id": "11beafe1-86a6-47bf-a5b9-ebc89e2f83d7",
-        "completed_at": null,
-        "created_at": "2026-12-12T16:07:10.555602680Z",
-        "description": "Patch release with the text-extraction and tokenizing fixes since 0.3.0. Patch bump: bug fixes only, no new features.\n\n**In this release** (cards labelled `0.3.1`)\n- RSVP-47: Recover PDF text hidden by bad /ActualText spans. Done, already in the Unreleased changelog.\n- RSVP-49: Keep lone dashes inside inline code. PR #16.\n- RSVP-48: Strip control characters from PDF text.\n\n**Not in it:** RSVP-45 (demo GIF) and RSVP-46 (prebuilt binaries) can ship any time without a version bump.\n\n**Steps** (as for 0.3.0, PR #14)\n1. Branch `release/0.3.1`: version 0.3.0 → 0.3.1 in `Cargo.toml` and `Cargo.lock`; the changelog's Unreleased section becomes `0.3.1 (date)`.\n2. Check locally: `cargo fmt --check`, clippy with and without PDF, `cargo test` with and without PDF, `cargo package`, and the tests from the packaged crate.\n3. Open the PR and merge.\n4. After merge: tag `v0.3.1` on main and `cargo publish`.",
-        "due_date": null,
-        "id": "068bd0bb-b7d4-49ca-b1bd-a3462efbb0d3",
-        "labels": [
-          "0.3.1",
-          "release"
-        ],
-        "points": null,
-        "position": 4,
-        "prefix": "RSVP",
-        "priority": "Medium",
-        "sprint_id": null,
-        "sprint_logs": [],
-        "status": "Todo",
-        "title": "Release 0.3.1",
-        "updated_at": "2026-12-12T16:07:10.555602680Z"
       },
       {
         "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
@@ -1134,6 +1111,29 @@
         "status": "Done",
         "title": "Keep lone dashes inside inline code",
         "updated_at": "2026-12-12T16:24:10.023493919Z"
+      },
+      {
+        "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
+        "card_number": 48,
+        "column_id": "f19ac126-fdbe-4745-a184-62d86e322fd1",
+        "completed_at": "2026-12-12T16:40:41.991622153Z",
+        "created_at": "2026-12-03T05:50:23.618991776Z",
+        "description": "Some PDFs put control characters into the extracted text, and rsvp passes them through to the reader.\n\n**Example:** *Magical Haskell* (Adobe PDF Library 10.0.1, tagged). 146 lines of the parsed output contain C0 control characters. The heading \"How FunTypical!\" on page 35 comes out as `\\u{7}How FunTypical!`. The source is an inline `/Span << /ActualText <FEFF0007> >> BDC` around a decorative space glyph before the heading. Another span on the same page uses U+2002 (en space), which is harmless.\n\nThis was already happening before RSVP-47 and is not changed by it: the count is 146 lines before and after.\n\n**Fix ideas**\n- Drop C0/C1 control characters (other than tab and newline) from `Line::text` in `extract` (`src/parse/pdf.rs`), or more generally in `normalize`, so plain-text and Markdown inputs are covered too.\n- Check what such characters do in the reader and context lines today. A raw BEL in a terminal UI could be drawn as nothing or upset width calculations.\n\n**Tests**\n- A unit test for the stripping rule.\n- Extend `actualtext.pdf` (`tests/fixtures/make_sample_pdf.py`) with a span whose ActualText is U+0007 before a heading, and assert the heading text is clean.\n- Check *Magical Haskell*: no control characters left in the parsed output.\n\n**Spec:** add the rule to spec › PDF heuristics (or to normalization, if done there).",
+        "due_date": null,
+        "id": "2cf6639a-80c2-4d7d-89b6-ef4aad3564a1",
+        "labels": [
+          "bug",
+          "0.3.1"
+        ],
+        "points": null,
+        "position": 46,
+        "prefix": "RSVP",
+        "priority": "Medium",
+        "sprint_id": null,
+        "sprint_logs": [],
+        "status": "Done",
+        "title": "Strip control characters from PDF text",
+        "updated_at": "2026-12-12T16:40:41.991622063Z"
       }
     ],
     "columns": [
