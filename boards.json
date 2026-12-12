@@ -1,8 +1,8 @@
 {
   "version": 18,
   "metadata": {
-    "instance_id": "f01ec9da-5ffc-4bbc-8e33-da1a7a962bb3",
-    "saved_at": "2026-12-03T05:54:27.540362748Z",
+    "instance_id": "dc284c1e-23b4-4f3a-82e8-7b459fc7fc09",
+    "saved_at": "2026-12-12T15:59:41.600885778Z",
     "writer_version": "0.13.1",
     "writer_commit": "31c784413e00e53dcedce69f3b1d89e34d6db22d"
   },
@@ -179,6 +179,28 @@
         "status": "Done",
         "title": "Plain-text parser and stdin input",
         "updated_at": "2026-12-01T04:28:41.928220149Z"
+      },
+      {
+        "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
+        "card_number": 49,
+        "column_id": "11beafe1-86a6-47bf-a5b9-ebc89e2f83d7",
+        "completed_at": null,
+        "created_at": "2026-12-12T15:59:41.600781141Z",
+        "description": "Inline code is meant to be shown exactly as written (spec › Tokenizing: \"Inline code is shown exactly as written, with no pause and no splitting\"), but a token made only of dashes is dropped even inside code.\n\n**Example:** `` `a - b` `` plays as `a`, `b`: the minus sign disappears, and `a` gets a `Clause` pause it shouldn't have. The same happens to `` `--` `` on its own, or `` `x -- y` ``.\n\n**Cause:** in `words_with` (`src/normalize.rs`), the `is_dash(token)` check runs before the `style.code` check, so the prose rule \"a dash standing alone is not shown; it raises the previous word's pause\" also applies to code.\n\n**Related:** `tokenize` splits after an em dash (`this—that` → `this—`, `that`) for every token except URLs, so `` `a—b` `` is split in code too. Probably also wrong for code, though rarer. Fixing it means `tokenize` needs to know the style, or code tokens get re-joined.\n\n**Fix ideas**\n- Look up the style before the dash check and only drop a lone dash when it is not code.\n- For the em dash: make the split style-aware, or skip it for tokens whose first letter is code-styled.\n\n**Tests**\n- `normalize.rs` unit tests: code `a - b` gives three code words `a`, `-`, `b`, with no pause on `a`; a prose lone dash still gets dropped and raises the pause.\n- Markdown parser test for `` `a - b` `` and `` `--` ``.\n\n**Spec:** say in spec › Tokenizing that the lone-dash rule (and the em-dash split, if changed) does not apply to inline code.",
+        "due_date": null,
+        "id": "53429cb0-0111-47df-aeb0-ad26a11322ec",
+        "labels": [
+          "bug"
+        ],
+        "points": null,
+        "position": 3,
+        "prefix": "RSVP",
+        "priority": "Low",
+        "sprint_id": null,
+        "sprint_logs": [],
+        "status": "Todo",
+        "title": "Keep lone dashes inside inline code",
+        "updated_at": "2026-12-12T15:59:41.600781141Z"
       },
       {
         "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
@@ -1395,7 +1417,7 @@
     ],
     "prefixes": [
       {
-        "card_counter": 48,
+        "card_counter": 49,
         "name": "rsvp",
         "sprint_counter": 0
       }
