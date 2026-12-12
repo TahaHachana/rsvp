@@ -2,7 +2,7 @@
   "version": 18,
   "metadata": {
     "instance_id": "dc284c1e-23b4-4f3a-82e8-7b459fc7fc09",
-    "saved_at": "2026-12-12T16:40:41.998548449Z",
+    "saved_at": "2026-12-12T16:46:05.131307480Z",
     "writer_version": "0.13.1",
     "writer_commit": "31c784413e00e53dcedce69f3b1d89e34d6db22d"
   },
@@ -71,29 +71,6 @@
         "status": "Todo",
         "title": "Replace the README's text mock-up with a demo GIF",
         "updated_at": "2026-12-02T08:27:06.915125729Z"
-      },
-      {
-        "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
-        "card_number": 50,
-        "column_id": "4b466377-7407-4627-a464-6ff83657f01b",
-        "completed_at": null,
-        "created_at": "2026-12-12T16:07:10.555602680Z",
-        "description": "Patch release with the text-extraction and tokenizing fixes since 0.3.0. Patch bump: bug fixes only, no new features.\n\n**In this release** (cards labelled `0.3.1`)\n- RSVP-47: Recover PDF text hidden by bad /ActualText spans. Done, already in the Unreleased changelog.\n- RSVP-49: Keep lone dashes inside inline code. PR #16.\n- RSVP-48: Strip control characters from PDF text.\n\n**Not in it:** RSVP-45 (demo GIF) and RSVP-46 (prebuilt binaries) can ship any time without a version bump.\n\n**Steps** (as for 0.3.0, PR #14)\n1. Branch `release/0.3.1`: version 0.3.0 → 0.3.1 in `Cargo.toml` and `Cargo.lock`; the changelog's Unreleased section becomes `0.3.1 (date)`.\n2. Check locally: `cargo fmt --check`, clippy with and without PDF, `cargo test` with and without PDF, `cargo package`, and the tests from the packaged crate.\n3. Open the PR and merge.\n4. After merge: tag `v0.3.1` on main and `cargo publish`.",
-        "due_date": null,
-        "id": "068bd0bb-b7d4-49ca-b1bd-a3462efbb0d3",
-        "labels": [
-          "0.3.1",
-          "release"
-        ],
-        "points": null,
-        "position": 0,
-        "prefix": "RSVP",
-        "priority": "Medium",
-        "sprint_id": null,
-        "sprint_logs": [],
-        "status": "InProgress",
-        "title": "Release 0.3.1",
-        "updated_at": "2026-12-12T16:40:41.998417848Z"
       },
       {
         "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
@@ -1134,6 +1111,29 @@
         "status": "Done",
         "title": "Strip control characters from PDF text",
         "updated_at": "2026-12-12T16:40:41.991622063Z"
+      },
+      {
+        "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
+        "card_number": 50,
+        "column_id": "f19ac126-fdbe-4745-a184-62d86e322fd1",
+        "completed_at": "2026-12-12T16:46:05.131206301Z",
+        "created_at": "2026-12-12T16:07:10.555602680Z",
+        "description": "Patch release with the text-extraction and tokenizing fixes since 0.3.0. Patch bump: bug fixes only, no new features.\n\n**In this release** (cards labelled `0.3.1`)\n- RSVP-47: Recover PDF text hidden by bad /ActualText spans. Done, already in the Unreleased changelog.\n- RSVP-49: Keep lone dashes inside inline code. PR #16.\n- RSVP-48: Strip control characters from PDF text.\n\n**Not in it:** RSVP-45 (demo GIF) and RSVP-46 (prebuilt binaries) can ship any time without a version bump.\n\n**Steps** (as for 0.3.0, PR #14)\n1. Branch `release/0.3.1`: version 0.3.0 → 0.3.1 in `Cargo.toml` and `Cargo.lock`; the changelog's Unreleased section becomes `0.3.1 (date)`.\n2. Check locally: `cargo fmt --check`, clippy with and without PDF, `cargo test` with and without PDF, `cargo package`, and the tests from the packaged crate.\n3. Open the PR and merge.\n4. After merge: tag `v0.3.1` on main and `cargo publish`.",
+        "due_date": null,
+        "id": "068bd0bb-b7d4-49ca-b1bd-a3462efbb0d3",
+        "labels": [
+          "0.3.1",
+          "release"
+        ],
+        "points": null,
+        "position": 47,
+        "prefix": "RSVP",
+        "priority": "Medium",
+        "sprint_id": null,
+        "sprint_logs": [],
+        "status": "Done",
+        "title": "Release 0.3.1",
+        "updated_at": "2026-12-12T16:46:05.131206260Z"
       }
     ],
     "columns": [
