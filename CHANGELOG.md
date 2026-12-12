@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.1 (2026-12-12)
 
 - PDFs whose tagging hides paragraphs with `/ActualText` (for example an
   empty ActualText on each line, leaving only a figure link like `1-10`)
