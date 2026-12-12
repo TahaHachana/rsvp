@@ -94,7 +94,7 @@ pub struct Document {
 
 ## Input parsers
 
-The format comes from the file extension (case-insensitive: `.txt`/`.text`, `.md`/`.markdown`, `.pdf`), overridable with `--format`. Stdin and unknown extensions are read as plain text. Text input must be UTF-8; a leading byte-order mark is dropped, and invalid UTF-8 is a clear error rather than a lossy guess.
+The format comes from the file extension (case-insensitive: `.txt`/`.text`, `.md`/`.markdown`, `.pdf`), overridable with `--format`. Stdin and unknown extensions are read as plain text. Text input must be UTF-8; a leading byte-order mark is dropped, and invalid UTF-8 is a clear error rather than a lossy guess. Control characters other than whitespace (such as BEL or ESC) are dropped from every format, including PDF text and bookmark titles: they have no glyph, and printed raw they could upset the terminal. Whitespace controls (tab, line feed, carriage return, form feed) are kept, since they separate words and lines. In a PDF, a dropped character also doesn't set its line's font or position; *Magical Haskell* has a decorative space whose `/ActualText` is U+0007 before a heading.
 
 | Format | Crate | Structure detection |
 | --- | --- | --- |

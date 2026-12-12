@@ -5,11 +5,12 @@ pub mod markdown;
 pub mod pdf;
 pub mod text;
 
+use std::borrow::Cow;
 use std::io::Read;
 use std::path::PathBuf;
 
 use crate::model::{Document, Format, ParseError, SourceMeta};
-use crate::normalize::NormalizeOptions;
+use crate::normalize::{self, NormalizeOptions};
 
 /// Where the document comes from.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -52,11 +53,11 @@ pub fn parse(
     match format {
         Format::Text => {
             let text = decode(bytes)?;
-            Ok(Document::new(text::units(text, opts), source))
+            Ok(Document::new(text::units(&text, opts), source))
         }
         Format::Markdown => {
             let text = decode(bytes)?;
-            Ok(Document::new(markdown::units(text, opts), source))
+            Ok(Document::new(markdown::units(&text, opts), source))
         }
         #[cfg(feature = "pdf")]
         Format::Pdf => {
@@ -68,10 +69,13 @@ pub fn parse(
     }
 }
 
-/// Decodes UTF-8 text, dropping a leading byte-order mark.
-fn decode(bytes: &[u8]) -> Result<&str, ParseError> {
+/// Decodes UTF-8 text, dropping a leading byte-order mark and stray control
+/// characters ([`normalize::is_stray_control`]).
+fn decode(bytes: &[u8]) -> Result<Cow<'_, str>, ParseError> {
     let text = std::str::from_utf8(bytes).map_err(|_| ParseError::InvalidUtf8)?;
-    Ok(text.strip_prefix('\u{feff}').unwrap_or(text))
+    Ok(normalize::strip_controls(
+        text.strip_prefix('\u{feff}').unwrap_or(text),
+    ))
 }
 
 #[cfg(test)]
@@ -90,6 +94,20 @@ mod tests {
             panic!("expected a word, got {:?}", doc.units[0]);
         };
         assert_eq!(word.text, "Hello");
+    }
+
+    #[test]
+    fn strips_control_characters_but_keeps_tabs() {
+        let doc = parse_text("\u{7}Hello\u{1b} world\tagain".as_bytes()).unwrap();
+        let words: Vec<_> = doc
+            .units
+            .iter()
+            .filter_map(|u| match u {
+                Unit::Word(w) => Some(w.text.as_str()),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(words, ["Hello", "world", "again"]);
     }
 
     #[test]

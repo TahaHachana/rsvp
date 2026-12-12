@@ -4,6 +4,8 @@
 //! paragraph with a style lookup to [`words_with`]. Punctuation stays
 //! attached to its word, because the reader shows it and timing depends on it.
 
+use std::borrow::Cow;
+
 use unicode_segmentation::UnicodeSegmentation;
 
 use crate::model::{BreakKind, InlineStyle, Pause, Unit, Word};
@@ -182,6 +184,25 @@ pub fn seek_back(starts: &[usize], pos: usize) -> Option<usize> {
 /// Seeking forward through `starts` from `pos`: the first start after it.
 pub fn seek_forward(starts: &[usize], pos: usize) -> Option<usize> {
     starts.get(starts.partition_point(|&s| s <= pos)).copied()
+}
+
+/// Whether `c` is a control character that is not whitespace, such as BEL
+/// (U+0007) or ESC (U+001B). These are dropped from all input: they have
+/// no glyph, and printed raw they could upset the terminal. Whitespace
+/// controls (tab, line feed, carriage return, form feed, …) are kept,
+/// because they separate words and lines.
+pub fn is_stray_control(c: char) -> bool {
+    c.is_control() && !c.is_whitespace()
+}
+
+/// `text` without stray control characters (see [`is_stray_control`]).
+/// Borrows when there is nothing to drop.
+pub fn strip_controls(text: &str) -> Cow<'_, str> {
+    if text.contains(is_stray_control) {
+        Cow::Owned(text.chars().filter(|&c| !is_stray_control(c)).collect())
+    } else {
+        Cow::Borrowed(text)
+    }
 }
 
 /// Splits prose into tokens on whitespace, keeping punctuation attached.
@@ -553,6 +574,16 @@ mod tests {
         assert_eq!(w[0].pause, Pause::None, "the dot is part of the code");
         assert_eq!(w[1].pause, Pause::Comma, "the comma follows the code");
         assert!(w[0].style.code && w[1].style.code);
+    }
+
+    #[test]
+    fn stray_controls_are_stripped_but_whitespace_kept() {
+        assert_eq!(strip_controls("\u{7}How Fun"), "How Fun");
+        assert_eq!(strip_controls("a\u{1b}[31mb\u{7f}c\u{9b}d"), "a[31mbcd");
+        let kept = "tab\there\nline\r\nfeed\u{c}page\u{85}nel";
+        assert!(matches!(strip_controls(kept), Cow::Borrowed(s) if s == kept));
+        // Format characters such as a zero-width joiner are not controls.
+        assert_eq!(strip_controls("a\u{200d}b"), "a\u{200d}b");
     }
 
     #[test]
