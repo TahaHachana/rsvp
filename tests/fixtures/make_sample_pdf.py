@@ -17,7 +17,8 @@ do: a paragraph whose structure elements have an empty ActualText, except
 for a link inside it (so only the link's text would survive), and a
 paragraph in a marked-content span whose ActualText is only a short label.
 It also has a word in small caps whose ActualText is its correct spelling,
-which must be kept.
+which must be kept, and a space before its heading whose ActualText is
+a control character (U+0007), which must be dropped.
 """
 
 import pathlib
@@ -161,6 +162,11 @@ def small_caps(x, y, word):
 ACTUALTEXT = [
     "\n".join([
         line("F1", 9, 300, 40, "1"),
+        # A decorative space before the heading whose ActualText is a
+        # control character (U+0007), as Adobe PDF Library writes it.
+        "/Span << /ActualText <FEFF0007> >> BDC",
+        line("F2", 18, 66, 700, " "),
+        "EMC",
         line("F2", 18, 72, 700, "Fun Types"),
         # Malformed: each line's structure element has an empty
         # ActualText; only the link (MCID 1) has none.

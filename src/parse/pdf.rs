@@ -182,7 +182,13 @@ fn regions(text_page: &TextPage, page: usize, page_height: f32) -> Vec<TextRegio
 }
 
 fn to_line(line: &TextLine, page: usize, page_height: f32) -> Option<Line> {
-    let chars: Vec<_> = line.chars().collect();
+    // Stray control characters (often from `/ActualText`, as in a
+    // decorative space whose ActualText is U+0007) have no glyph: they are
+    // left out of the text and don't set the line's font or position.
+    let chars: Vec<_> = line
+        .chars()
+        .filter(|c| !c.char().is_some_and(normalize::is_stray_control))
+        .collect();
     let first = chars
         .iter()
         .find(|c| c.char().is_some_and(|c| !c.is_whitespace()))?;
@@ -312,7 +318,10 @@ fn visible_chars(text: &str) -> usize {
 /// skipped, but their children are kept.
 fn flatten_outline(items: &[Outline], level: u8, out: &mut Vec<Bookmark>) {
     for item in items {
-        let title = item.title.split_whitespace().collect::<Vec<_>>().join(" ");
+        let title = normalize::strip_controls(&item.title)
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ");
         if let (false, Some(dest)) = (title.is_empty(), &item.dest) {
             let top = match dest.kind {
                 DestinationKind::XYZ { top, .. }

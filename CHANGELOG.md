@@ -9,6 +9,10 @@
 - Inline code keeps its dashes: in `` `a - b` `` or `` `--` `` the dash is
   now shown instead of dropped, and an em dash inside code no longer splits
   it into two words.
+- Control characters such as BEL or ESC no longer reach the reader. Some
+  PDFs put them in through `/ActualText` (a heading came out as
+  `\u{7}How FunTypical!`); they are now dropped from PDF text and bookmark
+  titles, and from plain-text and Markdown input too.
 
 ## 0.3.0 (2026-12-02)
 
