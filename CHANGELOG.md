@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.3.2 (2026-12-13)
+
+- A saved-positions file that can't be read is no longer overwritten when
+  you quit, which used to lose every other document's place. rsvp warns
+  again after the screen is restored that your place wasn't saved.
+- After `e` or `b` on a chapter card, the next pause shows the current
+  word instead of a chapter card.
+- A code block in a PDF no longer fills with blank lines when two of its
+  lines sit a fraction of a point apart.
+- `lines` mode keeps tab indentation in code, as the block panel does.
+- Timing factors in the config must be between 0 and 100; a huge value
+  used to crash rsvp instead of being reported.
+- In Markdown, an image inside a heading (such as a badge in a title) now
+  comes after the heading instead of before it, in the previous chapter.
+  An image in a table cell shows its alt text in the cell.
+- The README opens with a demo GIF instead of a text mock-up.
+
 ## 0.3.1 (2026-12-12)
 
 - PDFs whose tagging hides paragraphs with `/ActualText` (for example an
