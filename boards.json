@@ -2,7 +2,7 @@
   "version": 18,
   "metadata": {
     "instance_id": "71cd466a-6ae3-45eb-8d68-bccb21eeab33",
-    "saved_at": "2026-12-13T07:41:25.060956315Z",
+    "saved_at": "2026-12-13T08:01:18.626556110Z",
     "writer_version": "0.13.1",
     "writer_commit": "31c784413e00e53dcedce69f3b1d89e34d6db22d"
   },
@@ -1114,6 +1114,138 @@
         "status": "Done",
         "title": "Replace the README's text mock-up with a demo GIF",
         "updated_at": "2026-12-13T07:41:25.052458695Z"
+      },
+      {
+        "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
+        "card_number": 51,
+        "column_id": "f19ac126-fdbe-4745-a184-62d86e322fd1",
+        "completed_at": "2026-12-13T08:01:18.626308457Z",
+        "created_at": "2026-12-13T07:57:02.045317314Z",
+        "description": "When `positions.json` can't be read (corrupt or permission denied), `main` carried on with an empty list and saved it on quit, wiping every other document's saved place. The warning was printed just before the alternate screen opened, so it was easy to miss.\n\n**Fix:** after a failed load, don't save; repeat the warning after the terminal is restored (\"your place was not saved…\"). Found by code review; confirmed with the binary under a pty.",
+        "due_date": null,
+        "id": "7d414b31-f113-4d12-ac3d-c3afb86114f4",
+        "labels": [
+          "bug"
+        ],
+        "points": null,
+        "position": 49,
+        "prefix": "RSVP",
+        "priority": "High",
+        "sprint_id": null,
+        "sprint_logs": [],
+        "status": "Done",
+        "title": "Don't overwrite an unreadable positions file",
+        "updated_at": "2026-12-13T08:01:18.626308382Z"
+      },
+      {
+        "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
+        "card_number": 52,
+        "column_id": "f19ac126-fdbe-4745-a184-62d86e322fd1",
+        "completed_at": "2026-12-13T08:01:18.626309890Z",
+        "created_at": "2026-12-13T07:57:02.051989624Z",
+        "description": "`Player::expand_skipped` (`e`) and `cycle_policy` (`b`) left the chapter-card state without clearing `on_card`, so the next pause showed a chapter card instead of the current word.\n\nRepro: `# One\\n\\n![img](a.png)\\n\\nsome words here.\\n\\n# Two\\n\\nmore.`: play to the \"Two\" card, press `e`, Space, Space → card \"1 of 2 / One\".\n\n**Fix:** clear `on_card` in both. Regression test `leaving_a_card_through_a_block_clears_it`.",
+        "due_date": null,
+        "id": "9809096c-c54e-4050-ba08-6b220c4e4b11",
+        "labels": [
+          "bug"
+        ],
+        "points": null,
+        "position": 50,
+        "prefix": "RSVP",
+        "priority": "Medium",
+        "sprint_id": null,
+        "sprint_logs": [],
+        "status": "Done",
+        "title": "Chapter card reappears mid-chapter after e or b",
+        "updated_at": "2026-12-13T08:01:18.626309845Z"
+      },
+      {
+        "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
+        "card_number": 53,
+        "column_id": "f19ac126-fdbe-4745-a184-62d86e322fd1",
+        "completed_at": "2026-12-13T08:01:18.626311055Z",
+        "created_at": "2026-12-13T07:57:02.063951664Z",
+        "description": "`pdf::code_block` used the smallest positive baseline gap as the line spacing, so two lines a fraction of a point apart (a raised or shifted span) turned every normal gap into hundreds of blank lines: y = 200, 200.05, 212, 224 gave 481 lines instead of 4.\n\n**Fix:** ignore gaps under half the line's font size when finding the spacing. Regression test `a_tiny_baseline_offset_in_code_adds_no_blank_lines`.",
+        "due_date": null,
+        "id": "36c132b3-90bb-4ba9-b09f-422072bd8b40",
+        "labels": [
+          "bug"
+        ],
+        "points": null,
+        "position": 51,
+        "prefix": "RSVP",
+        "priority": "Medium",
+        "sprint_id": null,
+        "sprint_logs": [],
+        "status": "Done",
+        "title": "Tiny baseline offset fills PDF code blocks with blank lines",
+        "updated_at": "2026-12-13T08:01:18.626311009Z"
+      },
+      {
+        "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
+        "card_number": 54,
+        "column_id": "f19ac126-fdbe-4745-a184-62d86e322fd1",
+        "completed_at": "2026-12-13T08:01:18.626312133Z",
+        "created_at": "2026-12-13T07:57:02.069650733Z",
+        "description": "The block panel expanded tabs, but `lines` mode drew the raw line; the terminal drops `\\t`, so tab-indented code (Go, Makefiles) showed flush left.\n\n**Fix:** tab expansion moved from `ui/panel.rs` into `blocks::lines`, which feeds both the panel and `lines` mode. Test `code_lines_expand_tabs`.",
+        "due_date": null,
+        "id": "562432cf-b0d4-419a-a95b-13616e248297",
+        "labels": [
+          "bug"
+        ],
+        "points": null,
+        "position": 52,
+        "prefix": "RSVP",
+        "priority": "Low",
+        "sprint_id": null,
+        "sprint_logs": [],
+        "status": "Done",
+        "title": "Tab indentation lost in lines mode",
+        "updated_at": "2026-12-13T08:01:18.626312088Z"
+      },
+      {
+        "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
+        "card_number": 55,
+        "column_id": "f19ac126-fdbe-4745-a184-62d86e322fd1",
+        "completed_at": "2026-12-13T08:01:18.626313243Z",
+        "created_at": "2026-12-13T07:57:02.074163539Z",
+        "description": "`Config::validate` only required timing factors to be finite and ≥ 0, so `[timing]\\nheading = 1e20` panicked in `Duration::mul_f64` (\"cannot convert float seconds to Duration\").\n\n**Fix:** factors must be between 0 and 100 (`MAX_FACTOR`); spec › Config updated. Covered in `typos_and_bad_values_are_errors`.",
+        "due_date": null,
+        "id": "03cbc8b7-d2c6-455e-9736-cf0ea7aeef18",
+        "labels": [
+          "bug"
+        ],
+        "points": null,
+        "position": 53,
+        "prefix": "RSVP",
+        "priority": "Low",
+        "sprint_id": null,
+        "sprint_logs": [],
+        "status": "Done",
+        "title": "Huge timing factor in config panics",
+        "updated_at": "2026-12-13T08:01:18.626313201Z"
+      },
+      {
+        "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
+        "card_number": 56,
+        "column_id": "f19ac126-fdbe-4745-a184-62d86e322fd1",
+        "completed_at": "2026-12-13T08:01:18.626314390Z",
+        "created_at": "2026-12-13T07:57:02.079716864Z",
+        "description": "An image (or display math) inside a heading or table was pushed as a block straight away, before the heading or table: `# Intro ![logo](l.png) text` played the image before the title, in the previous chapter (common with README badges), and a table cell image came before the table, leaving the cell empty.\n\n**Fix:** in a heading the block follows the heading; in a table cell it keeps only its alt text or TeX. Spec › Markdown updated. Test `images_in_headings_and_tables_stay_in_place`.",
+        "due_date": null,
+        "id": "7566645e-141c-4310-a710-5b8ef250a504",
+        "labels": [
+          "bug"
+        ],
+        "points": null,
+        "position": 54,
+        "prefix": "RSVP",
+        "priority": "Low",
+        "sprint_id": null,
+        "sprint_logs": [],
+        "status": "Done",
+        "title": "Markdown image in a heading or table cell is misplaced",
+        "updated_at": "2026-12-13T08:01:18.626314344Z"
       }
     ],
     "columns": [
@@ -1445,7 +1577,7 @@
     ],
     "prefixes": [
       {
-        "card_counter": 50,
+        "card_counter": 56,
         "name": "rsvp",
         "sprint_counter": 0
       }
