@@ -79,6 +79,9 @@ pub enum ConfigError {
     Invalid { path: PathBuf, message: String },
 }
 
+/// The largest timing factor accepted.
+const MAX_FACTOR: f64 = 100.0;
+
 impl Config {
     /// The default config path: `$XDG_CONFIG_HOME/rsvp/config.toml`.
     pub fn default_path() -> Option<PathBuf> {
@@ -131,8 +134,12 @@ impl Config {
             ("heading", t.heading),
             ("list_item", t.list_item),
         ] {
-            if !value.is_finite() || value < 0.0 {
-                return Err(format!("timing.{name} must be zero or more, got {value}"));
+            // The bound keeps every word's time far below what `Duration`
+            // and `Instant` can hold: a huge factor would otherwise panic.
+            if !(0.0..=MAX_FACTOR).contains(&value) {
+                return Err(format!(
+                    "timing.{name} must be between 0 and {MAX_FACTOR}, got {value}"
+                ));
             }
         }
         if let Some(name) = &self.theme.name {
@@ -355,8 +362,13 @@ accent = "red"
         assert_eq!(error("wpm = 10"), "wpm must be between 50 and 2000, got 10");
         assert_eq!(
             error("[timing]\ncomma = -1.0"),
-            "timing.comma must be zero or more, got -1"
+            "timing.comma must be between 0 and 100, got -1"
         );
+        assert_eq!(
+            error("[timing]\nheading = 1e20"),
+            "timing.heading must be between 0 and 100, got 100000000000000000000"
+        );
+        assert!(error("[timing]\nsentence = nan").contains("timing.sentence"));
         assert!(error("[theme]\naccent = \"chartreuse-ish\"")
             .starts_with("theme.accent: unknown colour"));
         // The ramp is top level, not under [timing].

@@ -56,6 +56,8 @@ struct Builder<'o> {
     code: Option<(Option<String>, String)>,
     table: Option<TableState>,
     image: Option<(String, Option<String>)>,
+    /// Blocks met inside a heading, added after it.
+    after_heading: Vec<Block>,
     metadata: bool,
     html: bool,
     /// Depth of nested lists.
@@ -76,6 +78,7 @@ impl<'o> Builder<'o> {
             code: None,
             table: None,
             image: None,
+            after_heading: Vec::new(),
             metadata: false,
             html: false,
             lists: 0,
@@ -103,7 +106,7 @@ impl<'o> Builder<'o> {
                 };
                 self.text(&t, style);
             }
-            Event::DisplayMath(tex) => self.block(Block::Math {
+            Event::DisplayMath(tex) => self.inline_block(Block::Math {
                 tex: tex.trim().to_owned(),
                 display: true,
             }),
@@ -191,6 +194,9 @@ impl<'o> Builder<'o> {
                         self.units.push(Unit::Heading { level, text });
                     }
                 }
+                for block in std::mem::take(&mut self.after_heading) {
+                    self.block(block);
+                }
             }
             TagEnd::BlockQuote(_) => {
                 self.flush();
@@ -234,7 +240,7 @@ impl<'o> Builder<'o> {
             TagEnd::Image => {
                 if let Some((alt, src)) = self.image.take() {
                     let alt = alt.trim().to_owned();
-                    self.block(Block::Image { alt, src });
+                    self.inline_block(Block::Image { alt, src });
                 }
             }
             TagEnd::MetadataBlock(_) => self.metadata = false,
@@ -291,6 +297,24 @@ impl<'o> Builder<'o> {
         }
         self.separate();
         self.units.extend(words.into_iter().map(Unit::Word));
+    }
+
+    /// A block found inline: an image or display math. In a table cell it
+    /// keeps only its text, as cells do; in a heading it follows the
+    /// heading, so it neither lands in the chapter before nor splits it.
+    fn inline_block(&mut self, block: Block) {
+        if let Some(t) = &mut self.table {
+            let text = match &block {
+                Block::Image { alt, .. } => alt.as_str(),
+                Block::Math { tex, .. } => tex.as_str(),
+                _ => "",
+            };
+            t.cell.push_str(text);
+        } else if self.heading.is_some() {
+            self.after_heading.push(block);
+        } else {
+            self.block(block);
+        }
     }
 
     /// Ends the current paragraph and adds a block in its own paragraph.
@@ -518,6 +542,26 @@ mod tests {
                 "¶",
                 "After"
             ]
+        );
+    }
+
+    #[test]
+    fn images_in_headings_and_tables_stay_in_place() {
+        assert_eq!(
+            shape(&parse("Before\n\n# Intro ![logo](l.png) text\n\nBody")),
+            [
+                "Before",
+                "¶",
+                "h1:Intro text",
+                "¶",
+                r#"Image { alt: "logo", src: Some("l.png") }"#,
+                "¶",
+                "Body"
+            ]
+        );
+        assert_eq!(
+            shape(&parse("| A | B |\n|---|---|\n| ![x](x.png) | 1 |")),
+            [r#"Table { header: ["A", "B"], rows: [["x", "1"]] }"#]
         );
     }
 

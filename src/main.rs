@@ -153,15 +153,17 @@ fn main() -> anyhow::Result<()> {
             Input::Stdin => "could not read stdin".to_owned(),
         })?;
 
-    // Saved positions. A broken state file never stops reading.
-    let state_path = state::default_path();
+    // Saved positions. A broken state file never stops reading, and is
+    // left as it is: saving over it would lose every other position.
+    let mut state_path = state::default_path();
+    let mut load_error = None;
     let mut positions = match state_path.as_deref().map(Positions::load) {
         Some(Ok(positions)) => positions,
         Some(Err(e)) => {
-            eprintln!(
-                "rsvp: ignoring saved positions: {:#}",
-                anyhow::Error::from(e)
-            );
+            let e = format!("{:#}", anyhow::Error::from(e));
+            eprintln!("rsvp: ignoring saved positions: {e}");
+            load_error = Some(e);
+            state_path = None;
             Positions::default()
         }
         None => Positions::default(),
@@ -196,6 +198,9 @@ fn main() -> anyhow::Result<()> {
         config.context,
     );
     ratatui::restore();
+    if let Some(e) = load_error {
+        eprintln!("rsvp: your place was not saved, as saved positions could not be read: {e}");
+    }
 
     // Save the place; a document read to the end starts over next time.
     if let Some(path) = &state_path {
