@@ -7,6 +7,7 @@ use std::time::Duration;
 
 use serde::Deserialize;
 
+use unicode_segmentation::UnicodeSegmentation;
 use unicode_width::UnicodeWidthStr;
 
 use crate::model::{Block, BlockKind};
@@ -160,12 +161,32 @@ pub fn line_factor(line: &str) -> f64 {
 /// are laid out in aligned columns with a rule under the header.
 pub fn lines(block: &Block) -> Vec<String> {
     match block {
-        Block::Code { lines, .. } => lines.clone(),
+        Block::Code { lines, .. } => lines.iter().map(|l| expand_tabs(l)).collect(),
         Block::Table { header, rows } => table_lines(header, rows),
         Block::Math { tex, .. } => tex.lines().map(str::to_owned).collect(),
         Block::Image { alt, .. } if alt.is_empty() => vec!["image".to_owned()],
         Block::Image { alt, .. } => vec![alt.clone()],
     }
+}
+
+/// Tab stops in code, as a terminal would draw them: the panel and the
+/// `lines` mode must agree, and a raw tab is dropped when drawn.
+const TAB_WIDTH: usize = 4;
+
+fn expand_tabs(line: &str) -> String {
+    let mut out = String::with_capacity(line.len());
+    let mut col = 0;
+    for g in line.graphemes(true) {
+        if g == "\t" {
+            let n = TAB_WIDTH - col % TAB_WIDTH;
+            out.extend(std::iter::repeat_n(' ', n));
+            col += n;
+        } else {
+            out.push_str(g);
+            col += g.width();
+        }
+    }
+    out
 }
 
 fn table_lines(header: &[String], rows: &[Vec<String>]) -> Vec<String> {
@@ -209,6 +230,17 @@ mod tests {
             lang: None,
             lines: lines.iter().map(|s| (*s).to_owned()).collect(),
         }
+    }
+
+    #[test]
+    fn code_lines_expand_tabs() {
+        assert_eq!(expand_tabs("\tx"), "    x");
+        assert_eq!(expand_tabs("ab\tc"), "ab  c");
+        // Both the panel and `lines` mode draw these, so indentation shows.
+        assert_eq!(
+            lines(&code(&["func f() {", "\treturn 1", "}"])),
+            ["func f() {", "    return 1", "}"]
+        );
     }
 
     #[test]

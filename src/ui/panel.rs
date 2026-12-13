@@ -24,7 +24,6 @@ use super::{block_label, Theme};
 use crate::blocks;
 use crate::model::Block;
 
-const TAB_WIDTH: usize = 4;
 /// Border plus one column of padding on each side.
 const H_CHROME: u16 = 4;
 const V_CHROME: u16 = 2;
@@ -79,10 +78,7 @@ impl PanelState {
 
 /// The block's lines, highlighted if it is code in a known language.
 fn prepare(block: &Block, theme: &Theme) -> Vec<Line<'static>> {
-    let text: Vec<String> = blocks::lines(block)
-        .iter()
-        .map(|l| expand_tabs(l))
-        .collect();
+    let text = blocks::lines(block);
     if let Block::Code {
         lang: Some(lang), ..
     } = block
@@ -157,22 +153,6 @@ fn convert(style: syntect::highlighting::Style) -> Style {
         s = s.add_modifier(Modifier::UNDERLINED);
     }
     s
-}
-
-fn expand_tabs(line: &str) -> String {
-    let mut out = String::with_capacity(line.len());
-    let mut col = 0;
-    for g in line.graphemes(true) {
-        if g == "\t" {
-            let n = TAB_WIDTH - col % TAB_WIDTH;
-            out.extend(std::iter::repeat_n(' ', n));
-            col += n;
-        } else {
-            out.push_str(g);
-            col += g.width();
-        }
-    }
-    out
 }
 
 /// The columns `left..left + width` of `line`. A wide character cut by
@@ -463,12 +443,6 @@ mod tests {
         );
         assert_eq!(text(visible(&line, 7, 10)), "d");
         assert_eq!(text(visible(&line, 20, 5)), "");
-    }
-
-    #[test]
-    fn tabs_are_expanded() {
-        assert_eq!(expand_tabs("\tx"), "    x");
-        assert_eq!(expand_tabs("ab\tc"), "ab  c");
     }
 
     #[test]

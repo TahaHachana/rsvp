@@ -109,7 +109,7 @@ The format comes from the file extension (case-insensitive: `.txt`/`.text`, `.md
 - Links keep only their anchor text. Strikethrough, superscript and subscript text is shown plain.
 - Headings keep their text only, with inline markup removed. Empty headings are dropped.
 - A fenced code block's language is the first word of its info string (` ```rust title ` gives `rust`).
-- Table cells keep their text only. Display math (`$$…$$`) and images become blocks even inside a paragraph, which splits the paragraph around them.
+- Table cells keep their text only. Display math (`$$…$$`) and images become blocks even inside a paragraph, which splits the paragraph around them. Inside a heading they follow the heading, so a badge in a title doesn't play before it; inside a table cell they keep only their alt text or TeX, like the rest of the cell.
 - A top-level list starts a new paragraph; a nested list does not, since each item already has its `•` cue. Paragraphs inside loose list items add no extra breaks.
 - A thematic break (`---`) is `Break(Section)`, replacing the paragraph break before it. Paragraph and section breaks look past quote markers, so content after a quote still gets its break.
 - Front matter (YAML `---` or TOML `+++`), raw HTML, HTML comments and footnote references are dropped. Task-list markers stay as text (`[ ]`, `[x]`).
@@ -274,7 +274,7 @@ If `FILE` is `-` or absent and stdin is piped, read stdin as plain text. Keys ar
 TOML at `$XDG_CONFIG_HOME/rsvp/config.toml`, or the file given with `--config PATH`. CLI flags win over config.
 
 - Every key is optional and defaults to the value shown below. A missing default file means all defaults; a missing `--config` file is an error.
-- Unknown keys are errors (so `wmp = 400` is caught), as are wrong types, unknown policies and colours, `wpm` outside 50–2000, and negative timing factors. Errors name the file and, for TOML problems, the line.
+- Unknown keys are errors (so `wmp = 400` is caught), as are wrong types, unknown policies and colours, `wpm` outside 50–2000, and timing factors outside 0–100 (a huge factor would overflow a word's duration). Errors name the file and, for TOML problems, the line.
 - `ramp_words` and `block_cue` are top-level keys even though they belong to timing and blocks.
 - Colours are names (`red`, `light-blue`, `dark-gray`), `#rrggbb`, or 0–255 palette indexes.
 - Themes: `default` (red accent, cyan code, dark-gray dim), `light` for light backgrounds, `solarized` and `gruvbox`. Each also picks a matching syntect theme for highlighted code. The theme is `--theme NAME`, else `[theme] name`, else `default`; the `[theme]` colours then apply on top of it.

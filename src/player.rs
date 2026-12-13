@@ -276,6 +276,7 @@ impl Player {
         self.phase = Phase::Unit;
         self.state = State::InBlock;
         self.deadline = None;
+        self.on_card = false;
         true
     }
 
@@ -292,6 +293,7 @@ impl Player {
         let policy = self.blocks.policy(kind).next();
         self.blocks.set_policy(kind, policy);
         self.state = State::Playing;
+        self.on_card = false;
         self.ramp_k = 0;
         self.enter_block(now, false);
         Some((kind, policy))
@@ -1577,6 +1579,30 @@ mod tests {
         p.play(t0);
         play_until(&mut p, t0, State::Paused);
         assert_eq!(p.state(), State::Finished, "played straight through");
+    }
+
+    #[test]
+    fn leaving_a_card_through_a_block_clears_it() {
+        // `e` on a card opens the skipped image; after it, a pause is an
+        // ordinary pause, not the card again.
+        let units = crate::parse::markdown::units(
+            "# One\n\n![img](a.png)\n\nsome words here.\n\n# Two\n\nmore.",
+            &crate::normalize::NormalizeOptions::default(),
+        );
+        let doc = Document::new(units, SourceMeta::new(None, Format::Markdown, b""));
+        let mut p = Player::new(doc, Timing::default(), BlockSettings::default(), 300);
+        let t0 = Instant::now();
+        p.play(t0);
+        let t1 = play_until(&mut p, t0, State::Paused);
+        assert!(p.on_chapter_card());
+        assert!(p.expand_skipped());
+        assert!(!p.on_chapter_card());
+        p.toggle(t1);
+        assert_eq!(p.state(), State::Playing);
+        p.toggle(t1);
+        assert_eq!(p.state(), State::Paused);
+        assert!(!p.on_chapter_card());
+        assert!(matches!(p.view(), View::Unit(_)));
     }
 
     #[test]

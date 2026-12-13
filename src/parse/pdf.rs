@@ -483,8 +483,11 @@ fn code_block(lines: &[&Line]) -> Block {
     let mut gaps: Vec<f32> = lines
         .windows(2)
         .filter(|w| w[0].page == w[1].page)
+        // A gap well under a line's height is a baseline offset (a raised
+        // or shifted span), not the line spacing: it would turn every
+        // real gap into hundreds of blank lines.
+        .filter(|w| w[1].y - w[0].y >= w[1].size * 0.5)
         .map(|w| w[1].y - w[0].y)
-        .filter(|&g| g > 0.0)
         .collect();
     gaps.sort_by(f32::total_cmp);
     let spacing = gaps.first().copied();
@@ -921,6 +924,24 @@ mod tests {
             })
         );
         assert_eq!(texts(&units).last().unwrap(), "Done.");
+    }
+
+    #[test]
+    fn a_tiny_baseline_offset_in_code_adds_no_blank_lines() {
+        let lines = [
+            mono(200.0, 90.0, "a"),
+            mono(200.05, 90.0, "b"),
+            mono(212.0, 90.0, "c"),
+            mono(224.0, 90.0, "d"),
+        ];
+        let units = parse_with(&lines, true);
+        assert_eq!(
+            units[0],
+            Unit::Block(Block::Code {
+                lang: None,
+                lines: vec!["a".into(), "b".into(), "c".into(), "d".into()]
+            })
+        );
     }
 
     #[test]
