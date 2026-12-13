@@ -5,19 +5,11 @@ word at a time in the middle of the screen, with each word's pivot letter
 always in the same column, so your eyes never move. Code, tables, math and
 images aren't read word by word: they get their own presentation.
 
-```
- book.pdf · Chapter 1: Getting Going  (2/3)
-
-                                ╷
-                             presentation
-                                ╵
-
- ▶ ━━━━━━━━━━───────────────────────── 30% · 300 wpm · 8s in chapter · 11s left
-```
+![rsvp playing a PDF, one word at a time](assets/demo.gif)
 
 The top bar shows where you are in the document; the bottom bar shows
-progress and how long is left. The pivot letter (the `s` here) is drawn in colour, in the same column
-for every word.
+progress and how long is left. Each word's pivot letter is drawn in colour,
+in the same column for every word.
 
 - [Install](#install)
 - [Quick start](#quick-start)
