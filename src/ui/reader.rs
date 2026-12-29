@@ -1,7 +1,7 @@
 //! Reading line with the pinned pivot letter (spec › ORP, Layout).
 //!
-//! The pivot letter of every word lands on the same column, about 40%
-//! across, so the eye never moves. The rest of the word is laid out around
+//! The pivot letter of every word lands on the same column, the
+//! middle of the line, so the eye never moves. The rest of the word is laid out around
 //! it, and faint guide marks sit above and below the pivot column.
 
 use ratatui::buffer::Buffer;
@@ -53,10 +53,10 @@ impl<'a> Reader<'a> {
     }
 }
 
-/// Column of the pivot letter in `area`: 40% across.
+/// Column of the pivot letter in `area`: the middle, where headings are
+/// centred too, so the eye stays put between a heading and its text.
 pub fn pivot_column(area: Rect) -> u16 {
-    // u32 so `width * 2` cannot overflow.
-    area.x + (u32::from(area.width) * 2 / 5) as u16
+    area.x + area.width / 2
 }
 
 /// Row of the reading line in `area`: the vertical middle.
@@ -307,7 +307,7 @@ mod tests {
     fn word_is_laid_out_around_the_pivot() {
         let word = words("\"Hello,").remove(0); // pivot `e` at grapheme 2
         let buf = render(&Unit::Word(word), 80, 24);
-        let (x, y) = (32, 12);
+        let (x, y) = (40, 12);
         assert_eq!(pivot_column(buf.area), x);
         let line = row(&buf, y);
         assert_eq!(&line[usize::from(x) - 2..], "\"Hello,");
@@ -320,7 +320,7 @@ mod tests {
         // 日本語: pivot 本 at grapheme 1; 日 takes two columns to its left.
         let word = words("日本語").remove(0);
         let buf = render(&Unit::Word(word), 80, 24);
-        let (x, y) = (32, 12);
+        let (x, y) = (40, 12);
         assert_eq!(buf[(x - 2, y)].symbol(), "日");
         assert_eq!(buf[(x, y)].symbol(), "本");
         assert_eq!(buf[(x + 2, y)].symbol(), "語");
@@ -329,9 +329,9 @@ mod tests {
     #[test]
     fn guide_marks_above_and_below_the_pivot() {
         let buf = render(&Unit::Word(words("word").remove(0)), 80, 24);
-        assert_eq!(buf[(32, 11)].symbol(), GUIDE_ABOVE);
-        assert_eq!(buf[(32, 13)].symbol(), GUIDE_BELOW);
-        assert_eq!(buf[(32, 11)].fg, Color::DarkGray);
+        assert_eq!(buf[(40, 11)].symbol(), GUIDE_ABOVE);
+        assert_eq!(buf[(40, 13)].symbol(), GUIDE_BELOW);
+        assert_eq!(buf[(40, 11)].fg, Color::DarkGray);
 
         let area = Rect::new(0, 0, 80, 24);
         let mut buf = Buffer::empty(area);
@@ -339,7 +339,7 @@ mod tests {
         Reader::new(View::Unit(&word), &Theme::default())
             .guides(false)
             .render(area, &mut buf);
-        assert_eq!(buf[(32, 11)].symbol(), " ");
+        assert_eq!(buf[(40, 11)].symbol(), " ");
     }
 
     #[test]
@@ -352,8 +352,8 @@ mod tests {
             style: InlineStyle::default(),
         };
         let buf = render(&Unit::Word(word), 40, 10);
-        // Pivot at column 16; 16 `a`s fit to its left, the `c`s fill the rest.
-        assert_eq!(row(&buf, 5), "a".repeat(16) + "B" + &"c".repeat(23));
+        // Pivot at column 20; 20 `a`s fit to its left, the `c`s fill the rest.
+        assert_eq!(row(&buf, 5), "a".repeat(20) + "B" + &"c".repeat(19));
     }
 
     #[test]
@@ -366,7 +366,7 @@ mod tests {
         let word =
             Unit::Word(normalize::words("linked", style, &NormalizeOptions::default()).remove(0));
         let buf = render(&word, 80, 24);
-        let cell = &buf[(31, 12)];
+        let cell = &buf[(39, 12)];
         assert!(cell
             .modifier
             .contains(Modifier::BOLD | Modifier::UNDERLINED));
@@ -378,8 +378,8 @@ mod tests {
         let word =
             Unit::Word(normalize::words("foo()", code, &NormalizeOptions::default()).remove(0));
         let buf = render(&word, 80, 24);
-        assert_eq!(buf[(31, 12)].fg, Color::Cyan);
-        assert_eq!(buf[(32, 12)].fg, Color::Red, "pivot stays accent");
+        assert_eq!(buf[(39, 12)].fg, Color::Cyan);
+        assert_eq!(buf[(40, 12)].fg, Color::Red, "pivot stays accent");
     }
 
     #[test]
@@ -401,9 +401,27 @@ mod tests {
     }
 
     #[test]
+    fn headings_are_centred_on_the_pivot_column() {
+        for w in [40, 41, 80, 123] {
+            for text in ["Intro", "Ownership and borrowing", "Even"] {
+                let heading = Unit::Heading {
+                    level: 1,
+                    text: text.to_owned(),
+                };
+                let buf = render(&heading, w, 10);
+                let line = row(&buf, 5);
+                let start = line.len() - line.trim_start().len();
+                let middle = start + text.len() / 2;
+                let pivot = usize::from(pivot_column(buf.area));
+                assert!(middle.abs_diff(pivot) <= 1, "{text:?} at width {w}");
+            }
+        }
+    }
+
+    #[test]
     fn list_cue_and_block_placeholder() {
         let buf = render(&Unit::Break(BreakKind::ListItem), 80, 24);
-        assert_eq!(buf[(32, 12)].symbol(), LIST_CUE);
+        assert_eq!(buf[(40, 12)].symbol(), LIST_CUE);
 
         let block = Unit::Block(Block::Code {
             lang: Some("rust".to_owned()),
@@ -422,11 +440,11 @@ mod tests {
     #[test]
     fn block_cue_sits_on_the_pivot_column() {
         let buf = render_view(View::Cue(crate::model::BlockKind::Code), 80, 24);
-        assert_eq!(buf[(32, 12)].symbol(), BLOCK_CUE);
-        assert_eq!(buf[(32, 12)].fg, Color::Red);
+        assert_eq!(buf[(40, 12)].symbol(), BLOCK_CUE);
+        assert_eq!(buf[(40, 12)].fg, Color::Red);
         assert_eq!(row(&buf, 12).trim(), "▸ code");
         assert_eq!(
-            buf[(32, 11)].symbol(),
+            buf[(40, 11)].symbol(),
             GUIDE_ABOVE,
             "guides stay for the cue"
         );
@@ -457,7 +475,7 @@ mod tests {
             24,
         );
         assert_eq!(row(&second, 12), " ".repeat(34) + "    go();");
-        assert_eq!(second[(32, 11)].symbol(), " ", "no guides in lines mode");
+        assert_eq!(second[(40, 11)].symbol(), " ", "no guides in lines mode");
         // Out of range draws nothing.
         let none = render_view(
             View::Line {
@@ -513,15 +531,15 @@ mod tests {
             assert_eq!(buf[(5, row)].symbol(), " ");
         }
         assert_eq!(buf[(1, 12)].fg, Color::DarkGray);
-        assert_eq!(buf[(32, 12)].symbol(), "o", "pivot untouched");
+        assert_eq!(buf[(40, 12)].symbol(), "o", "pivot untouched");
 
         // Absurd depth stops before the pivot column.
         let mut buf = Buffer::empty(area);
         Reader::new(View::Unit(&word), &Theme::default())
             .quote(200)
             .render(area, &mut buf);
-        assert_eq!(buf[(32, 12)].symbol(), "o");
-        assert_eq!(buf[(31, 12)].symbol(), "u", "word left of the pivot intact");
+        assert_eq!(buf[(40, 12)].symbol(), "o");
+        assert_eq!(buf[(39, 12)].symbol(), "u", "word left of the pivot intact");
     }
 
     #[test]
