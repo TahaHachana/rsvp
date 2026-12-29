@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.3 (2026-12-29)
+
+- The pivot letter and its guide marks are now in the middle of the screen
+  instead of 40% across, in line with headings, so your eyes don't jump
+  sideways between a heading and the text after it.
+
 ## 0.3.2 (2026-12-13)
 
 - A saved-positions file that can't be read is no longer overwritten when
