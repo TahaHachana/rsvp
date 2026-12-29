@@ -1,8 +1,8 @@
 {
   "version": 18,
   "metadata": {
-    "instance_id": "71cd466a-6ae3-45eb-8d68-bccb21eeab33",
-    "saved_at": "2026-12-13T08:06:03.252881338Z",
+    "instance_id": "36734927-48cc-4c7e-aa79-15a3caef801e",
+    "saved_at": "2026-12-29T15:26:19.307752074Z",
     "writer_version": "0.13.1",
     "writer_commit": "31c784413e00e53dcedce69f3b1d89e34d6db22d"
   },
@@ -1269,6 +1269,29 @@
         "status": "Done",
         "title": "Release 0.3.2",
         "updated_at": "2026-12-13T08:06:03.252731209Z"
+      },
+      {
+        "board_id": "c7142b5b-cacc-42bb-82c2-e13847d210a5",
+        "card_number": 58,
+        "column_id": "f19ac126-fdbe-4745-a184-62d86e322fd1",
+        "completed_at": "2026-12-29T15:26:19.307374902Z",
+        "created_at": "2026-12-29T15:26:14.765697014Z",
+        "description": "Publish 0.3.3 to crates.io with the centred pivot letter.\n\n- The pivot letter and guide marks were 40% across while headings were centred, so the eye jumped sideways between a heading and its text. Both now share the middle of the screen; spec › ORP updated. Test `headings_are_centred_on_the_pivot_column`.\n- Re-record the README demo GIF with the new layout.\n- Bump the version in Cargo.toml and Cargo.lock; date the CHANGELOG entry.\n- Release PR #22 from `release/0.3.3`; after it merges, `cargo publish`, tag `v0.3.3` on the merge commit, push the tag.",
+        "due_date": null,
+        "id": "c378e344-c1d1-4e47-8a1f-14693275ad8c",
+        "labels": [
+          "0.3.3",
+          "release"
+        ],
+        "points": null,
+        "position": 56,
+        "prefix": "RSVP",
+        "priority": "Medium",
+        "sprint_id": null,
+        "sprint_logs": [],
+        "status": "Done",
+        "title": "Release 0.3.3",
+        "updated_at": "2026-12-29T15:26:19.307374532Z"
       }
     ],
     "columns": [
@@ -1600,7 +1623,7 @@
     ],
     "prefixes": [
       {
-        "card_counter": 57,
+        "card_counter": 58,
         "name": "rsvp",
         "sprint_counter": 0
       }
